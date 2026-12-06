@@ -8,6 +8,7 @@ mod complex;
 mod config;
 mod fft;
 mod field;
+mod output;
 mod propagation;
 
 fn main() {
