@@ -137,7 +137,8 @@ impl Simulation {
 /// window fits inside `values`, and `+∞` elsewhere. One pass with a monotonic deque,
 /// so the cost does not grow with the window.
 fn sliding_minimum(values: &[f64], half: usize) -> Vec<f64> {
-    let width = 2 * half + 1;
+    // A wider window than the data never fits; clamping keeps 2·half + 1 finite.
+    let width = 2 * half.min(values.len()) + 1;
     let mut minimum = vec![f64::INFINITY; values.len()];
     // Indices of the current window whose values increase from front to back.
     let mut candidates = VecDeque::new();
@@ -269,7 +270,7 @@ mod tests {
     #[test]
     fn sliding_minimum_matches_brute_force() {
         let values: Vec<f64> = (0..200).map(|i| ((i * 37 % 101) as f64).sin()).collect();
-        for half in [0, 1, 5, 40, 99, 100] {
+        for half in [0, 1, 5, 40, 99, 100, 200, usize::MAX] {
             let fast = sliding_minimum(&values, half);
             for (j, &m) in fast.iter().enumerate() {
                 let expected = if j >= half && j + half < values.len() {

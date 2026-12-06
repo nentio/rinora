@@ -204,7 +204,7 @@ fn profile(sim: &Simulation) -> Profile {
     let grid = sim.screen.grid;
     let row = grid.axis_row() * grid.nx;
     let (half_x, _) = p.pattern_half_width();
-    let reach = (PROFILE_SPAN * half_x / grid.dx).floor() as usize;
+    let reach = ((PROFILE_SPAN * half_x / grid.dx).floor() as usize).min(grid.nx / 2);
     let first = (grid.nx / 2).saturating_sub(reach);
     let last = (grid.nx / 2 + reach).min(grid.nx - 1);
     let stride = (last - first + 1).div_ceil(PROFILE_POINTS);
@@ -275,6 +275,20 @@ mod tests {
         };
         let x = respond(&params).unwrap().profile.x;
         assert!(x[1] - x[0] <= params.fringe_spacing() / 4.0);
+    }
+
+    #[test]
+    fn extreme_distances_give_a_full_profile() {
+        for distance in [1e-9, 1e20] {
+            let params = Params {
+                nx: 4096,
+                dx: 4e-6,
+                distance,
+                ..Params::default()
+            };
+            let x = respond(&params).unwrap().profile.x;
+            assert!(x[0] < 0.0 && x[x.len() - 1] > 0.0, "z = {distance}");
+        }
     }
 
     #[test]
