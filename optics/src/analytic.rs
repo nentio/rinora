@@ -1,5 +1,8 @@
-//! Analytical predictions for the double slit, used to validate the ASM.
+//! Reference solutions for the double slit, used to validate the ASM.
 //!
+//! - **Rayleigh–Sommerfeld** (exact scalar theory, infinitely long slits):
+//!   the diffraction integral evaluated by quadrature. The ASM solves the
+//!   same boundary-value problem, so it must converge to this.
 //! - **Fresnel** (paraxial) diffraction: closed form via the Fresnel
 //!   integrals, valid from the near field to the far field as long as
 //!   angles stay small.
@@ -8,6 +11,7 @@
 
 use crate::aperture::DoubleSlit;
 use crate::complex::Complex;
+use crate::field::{Field, Grid};
 use std::f64::consts::{FRAC_PI_2, PI};
 
 /// Fresnel integrals `C(x) = ∫₀ˣ cos(πt²/2) dt` and `S(x) = ∫₀ˣ sin(πt²/2) dt`.
@@ -86,23 +90,94 @@ pub fn fresnel_slit_factor(x: f64, center: f64, width: f64, wavelength: f64, z: 
     Complex::new(0.5, -0.5) * Complex::new(c2 - c1, s2 - s1)
 }
 
-/// Fresnel (paraxial) field of the double slit at `(x, y, z)` for an incident
-/// plane wave of amplitude `amplitude`. The aperture is separable, so
+/// Fresnel (paraxial) field of the double slit on the samples of `grid` at
+/// distance `z`, for an incident plane wave of amplitude `amplitude`. The
+/// aperture is separable, so
 ///
-/// `U = A₀·e^{ikz}·[F(x; −d/2) + F(x; +d/2)]·F(y; 0, h)`.
+/// `U(x, y) = A₀·e^{ikz}·[F(x; −d/2) + F(x; +d/2)]·F(y; 0, h)`,
+///
+/// and only `nx + ny` one-dimensional factors need evaluating.
 pub fn fresnel_field(
     slit: &DoubleSlit,
     amplitude: f64,
     wavelength: f64,
+    z: f64,
+    grid: Grid,
+) -> Field {
+    let along_x: Vec<Complex> = (0..grid.nx)
+        .map(|i| {
+            slit.centers().iter().fold(Complex::ZERO, |sum, &c| {
+                sum + fresnel_slit_factor(grid.x(i), c, slit.width, wavelength, z)
+            })
+        })
+        .collect();
+    let carrier = Complex::from_phase(2.0 * PI * z / wavelength).scale(amplitude);
+    let mut data = Vec::with_capacity(grid.len());
+    for j in 0..grid.ny {
+        let along_y = fresnel_slit_factor(grid.y(j), 0.0, slit.height, wavelength, z);
+        data.extend(along_x.iter().map(|&fx| carrier * fx * along_y));
+    }
+    Field { grid, data }
+}
+
+/// 5-point Gauss–Legendre nodes and weights on `[-1, 1]`.
+const GAUSS_LEGENDRE_5: [(f64, f64); 5] = [
+    (-0.906_179_845_938_664, 0.236_926_885_056_189_1),
+    (-0.538_469_310_105_683_1, 0.478_628_670_499_366_5),
+    (0.0, 0.568_888_888_888_888_9),
+    (0.538_469_310_105_683_1, 0.478_628_670_499_366_5),
+    (0.906_179_845_938_664, 0.236_926_885_056_189_1),
+];
+
+/// Exact scalar field of infinitely long slits at `(x, z)` from the first
+/// Rayleigh–Sommerfeld integral in two dimensions,
+///
+/// `U(x, z) = (i·k·z/2) ∫ U₀(ξ) H₁⁽¹⁾(kR)/R dξ`,  `R = √((x − ξ)² + z²)`,
+///
+/// with `U₀ = A₀` in the slits. It is evaluated by composite 5-point
+/// Gauss–Legendre quadrature, each panel spanning at most 0.5 rad of the
+/// phase `kR`, and requires `kz ≫ 1` for the Hankel expansion below.
+pub fn rayleigh_sommerfeld_field(
+    slit: &DoubleSlit,
+    amplitude: f64,
+    wavelength: f64,
     x: f64,
-    y: f64,
     z: f64,
 ) -> Complex {
-    let along_x: Complex = slit.centers().iter().fold(Complex::ZERO, |sum, &c| {
-        sum + fresnel_slit_factor(x, c, slit.width, wavelength, z)
-    });
-    let along_y = fresnel_slit_factor(y, 0.0, slit.height, wavelength, z);
-    Complex::from_phase(2.0 * PI * z / wavelength) * along_x * along_y * amplitude
+    assert!(slit.height.is_infinite(), "needs infinitely long slits");
+    let k = 2.0 * PI / wavelength;
+    assert!(
+        k * z > 1e3,
+        "kz = {} is too small for the asymptotic H₁",
+        k * z
+    );
+    let mut sum = Complex::ZERO;
+    for c in slit.centers() {
+        let lo = c - slit.width / 2.0;
+        // |dR/dξ| = |x − ξ|/R ≤ min(|x − ξ|/z, 1) bounds the phase slope.
+        let slope = ((x - lo).abs().max((x - lo - slit.width).abs()) / z).min(1.0);
+        let panels = ((k * slit.width * slope / 0.5).ceil() as usize).max(4);
+        let h = slit.width / panels as f64;
+        for p in 0..panels {
+            let mid = lo + (p as f64 + 0.5) * h;
+            for (t, w) in GAUSS_LEGENDRE_5 {
+                let r = (x - mid - 0.5 * h * t).hypot(z);
+                sum += hankel1_large_argument(k * r).scale(0.5 * h * w / r);
+            }
+        }
+    }
+    sum * Complex::new(0.0, 0.5 * k * z * amplitude)
+}
+
+/// `H₁⁽¹⁾(u)` for `u ≫ 1` (DLMF 10.17.5, four terms; error `O(u⁻⁴)`):
+/// `√(2/(πu))·e^{i(u − 3π/4)}·Σ iᵏ aₖ/uᵏ` with
+/// `aₖ = 1, 3/8, −15/128, 105/1024`.
+fn hankel1_large_argument(u: f64) -> Complex {
+    let series = Complex::new(
+        1.0 + 15.0 / (128.0 * u * u),
+        3.0 / (8.0 * u) - 105.0 / (1024.0 * u * u * u),
+    );
+    Complex::from_phase(u - 0.75 * PI) * series * (2.0 / (PI * u)).sqrt()
 }
 
 /// Fraunhofer (far-field) irradiance of infinitely long slits at `(x, z)`.
@@ -142,28 +217,26 @@ fn sinc(u: f64) -> f64 {
 mod tests {
     use super::*;
 
-    /// Independent check: composite Gauss–Legendre quadrature of
-    /// `∫₀ˣ exp(iπt²/2) dt` with panels much shorter than one oscillation.
+    /// Composite 5-point Gauss–Legendre quadrature of `f` over `[a, b]`.
+    fn integrate(f: impl Fn(f64) -> f64, a: f64, b: f64, panels: usize) -> f64 {
+        let h = (b - a) / panels as f64;
+        (0..panels)
+            .map(|p| {
+                let mid = a + (p as f64 + 0.5) * h;
+                GAUSS_LEGENDRE_5
+                    .iter()
+                    .map(|(t, w)| 0.5 * h * w * f(mid + 0.5 * h * t))
+                    .sum::<f64>()
+            })
+            .sum()
+    }
+
+    /// Independent check: quadrature of `∫₀ˣ exp(iπt²/2) dt` with panels much
+    /// shorter than one oscillation.
     fn fresnel_by_quadrature(x: f64) -> (f64, f64) {
-        let nodes = [
-            (-0.906_179_845_938_664, 0.236_926_885_056_189),
-            (-0.538_469_310_105_683, 0.478_628_670_499_366),
-            (0.0, 0.568_888_888_888_889),
-            (0.538_469_310_105_683, 0.478_628_670_499_366),
-            (0.906_179_845_938_664, 0.236_926_885_056_189),
-        ];
         let panels = 2000 + (200.0 * x * x) as usize;
-        let h = x / panels as f64;
-        let (mut c, mut s) = (0.0, 0.0);
-        for p in 0..panels {
-            let mid = (p as f64 + 0.5) * h;
-            for (t, w) in nodes {
-                let u = mid + 0.5 * h * t;
-                let phase = FRAC_PI_2 * u * u;
-                c += 0.5 * h * w * phase.cos();
-                s += 0.5 * h * w * phase.sin();
-            }
-        }
+        let c = integrate(|t| (FRAC_PI_2 * t * t).cos(), 0.0, x, panels);
+        let s = integrate(|t| (FRAC_PI_2 * t * t).sin(), 0.0, x, panels);
         (c, s)
     }
 
@@ -223,11 +296,59 @@ mod tests {
         // z = 2000·(d + a)²/λ: deep in the far field, angles ≤ 0.02 rad.
         let z = 2000.0 * (120e-6f64).powi(2) / wavelength;
         let peak = fraunhofer_intensity(&slit, 1.0, wavelength, 0.0, z);
-        for k in -40..=40 {
-            let x = k as f64 * 0.05 * wavelength * z / slit.width;
-            let fresnel = fresnel_field(&slit, 1.0, wavelength, x, 0.0, z).norm_sqr();
-            let fraunhofer = fraunhofer_intensity(&slit, 1.0, wavelength, x, z);
-            assert!((fresnel - fraunhofer).abs() < 1e-3 * peak, "x = {x}");
+        // Samples every λz/(16a) out to the second envelope zero.
+        let grid = Grid {
+            nx: 64,
+            ny: 1,
+            dx: wavelength * z / (16.0 * slit.width),
+        };
+        let fresnel = fresnel_field(&slit, 1.0, wavelength, z, grid);
+        for (i, u) in fresnel.data.iter().enumerate() {
+            let fraunhofer = fraunhofer_intensity(&slit, 1.0, wavelength, grid.x(i), z);
+            assert!((u.norm_sqr() - fraunhofer).abs() < 1e-3 * peak, "i = {i}");
+        }
+    }
+
+    #[test]
+    fn rayleigh_sommerfeld_agrees_with_fresnel_at_small_angles() {
+        // |x − ξ| ≤ 1.5 mm at z = 0.5 m keeps angles ≤ 3 mrad, so the
+        // paraxial phase error k·z·θ⁴/8 is below 1e-4 rad.
+        let slit = DoubleSlit {
+            width: 400e-6,
+            separation: 1e-3,
+            height: f64::INFINITY,
+        };
+        let (wavelength, z) = (500e-9, 0.5);
+        let grid = Grid {
+            nx: 64,
+            ny: 1,
+            dx: 25e-6,
+        };
+        let fresnel = fresnel_field(&slit, 1.0, wavelength, z, grid);
+        for (i, f) in fresnel.data.iter().enumerate() {
+            let rs = rayleigh_sommerfeld_field(&slit, 1.0, wavelength, grid.x(i), z);
+            assert!((rs - *f).abs() < 1e-5, "x = {}: {rs:?} vs {f:?}", grid.x(i));
+        }
+    }
+
+    #[test]
+    fn hankel_expansion_matches_bessel_integrals() {
+        // Independent check with the integral representations (DLMF 10.9.6-7)
+        // J₁(u) = (1/π)∫₀^π cos(τ − u sin τ) dτ and
+        // Y₁(u) = (1/π)∫₀^π sin(u sin τ − τ) dτ − (1/π)∫₀^∞ 2 sinh t·e^{−u sinh t} dt.
+        for u in [1e3, 7.5e3] {
+            let j1 = integrate(|t| (t - u * t.sin()).cos(), 0.0, PI, 20_000) / PI;
+            let y1 = (integrate(|t| (u * t.sin() - t).sin(), 0.0, PI, 20_000)
+                - integrate(
+                    |t| 2.0 * t.sinh() * (-u * t.sinh()).exp(),
+                    0.0,
+                    50.0 / u,
+                    2_000,
+                ))
+                / PI;
+            let h = hankel1_large_argument(u);
+            assert!((h.re - j1).abs() < 1e-13, "J₁({u}): {} vs {j1}", h.re);
+            assert!((h.im - y1).abs() < 1e-13, "Y₁({u}): {} vs {y1}", h.im);
         }
     }
 
