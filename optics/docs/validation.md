@@ -2,7 +2,7 @@
 
 Validation works at two levels:
 
-1. **Unit tests** (`make test`, 42 tests, under 1 s) check each building
+1. **Unit tests** (`make test`, 43 tests, under 1 s) check each building
    block against an independent result.
 2. **Studies** (`make validate`, about 3 s) check the complete simulation
    against the exact Rayleigh–Sommerfeld solution and the analytical Fresnel
@@ -19,7 +19,7 @@ below are reproducible with the commands shown: the code is deterministic.
 | `complex` | arithmetic, overflow-safe division, polar form | hand values |
 | `fft` | 1-D/2-D transforms for N = 1 … 1024, inverse round trip, Parseval | naive O(N²) DFT, to 1e-13·N |
 | `aperture` | edge pixels half open; total open area for a pitch that does not divide the slit | geometry, to 1e-9 |
-| `propagation` | `z = 0` is the identity; a plane wave on a DFT frequency gains exactly `e^{ik_z z}`; evanescent decay; power conserved when no wave is evanescent; `H(z₁)H(z₂) = H(z₁+z₂)`; band limit equals `tan θ = L/(2z)` | closed forms, to 1e-12 |
+| `propagation` | `z = 0` is the identity; a plane wave on a DFT frequency gains exactly `e^{ik_z z}`; evanescent decay; power conserved when no wave is evanescent; `H(z₁)H(z₂) = H(z₁+z₂)`; band limit equals `tan θ = L/(2z)` on axis, bounds the sideways shift off axis and drops evanescent corners | closed forms, to 1e-12 |
 | `analytic` | Fresnel integrals on both evaluation branches | A&S tables (10 digits), independent Gauss–Legendre quadrature (1e-12) |
 | | Hankel expansion of `H₁⁽¹⁾` | quadrature of Bessel integral representations (1e-13) |
 | | Rayleigh–Sommerfeld vs Fresnel at angles ≤ 3 mrad | each other (1e-5); the gap shrinks as `z⁻³`, as the paraxial error predicts |

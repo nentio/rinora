@@ -16,23 +16,13 @@ use std::f64::consts::PI;
 
 /// Propagate `field` a distance `z ≥ 0` (m) at wavelength `wavelength` (m).
 ///
-/// With `band_limit`, spatial frequencies above Matsushima & Shimobaba's
-/// limit `f_lim = 1 / (λ·√((2·z/L)² + 1))` (per axis, `L` the window size)
-/// are discarded. Beyond it the sampled `H` oscillates faster than its own
-/// frequency sampling `1/L` can resolve (aliasing). Geometrically, the kept
-/// waves travel at most `L/2` sideways over the distance `z`.
+/// With `band_limit`, spatial frequencies whose sampled `H` would oscillate
+/// faster than its frequency spacing `1/L` can resolve are discarded (see
+/// [`within_band_limit`]); otherwise they alias.
 pub fn angular_spectrum(field: &Field, wavelength: f64, z: f64, band_limit: bool) -> Field {
     assert!(z >= 0.0, "back-propagation (z < 0) is not supported");
     let g = field.grid;
     let (lx, ly) = (g.width(), g.height());
-    let (fx_lim, fy_lim) = if band_limit {
-        (
-            band_limit_frequency(wavelength, z, lx),
-            band_limit_frequency(wavelength, z, ly),
-        )
-    } else {
-        (f64::INFINITY, f64::INFINITY)
-    };
 
     let mut data = field.data.clone();
     fft2(&mut data, g.nx, g.ny);
@@ -40,7 +30,7 @@ pub fn angular_spectrum(field: &Field, wavelength: f64, z: f64, band_limit: bool
         let fy = frequency(j, g.ny, ly);
         for i in 0..g.nx {
             let fx = frequency(i, g.nx, lx);
-            let h = if fx.abs() > fx_lim || fy.abs() > fy_lim {
+            let h = if band_limit && !within_band_limit(fx, fy, wavelength, z, lx, ly) {
                 Complex::ZERO
             } else {
                 transfer_function(fx, fy, wavelength, z)
@@ -50,6 +40,24 @@ pub fn angular_spectrum(field: &Field, wavelength: f64, z: f64, band_limit: bool
     }
     ifft2(&mut data, g.nx, g.ny);
     Field { grid: g, data }
+}
+
+/// Whether `(fx, fy)` satisfies the sampling condition of the transfer
+/// function on an `lx × ly` window: the phase `φ` of `H` must change by at
+/// most π between neighbouring frequency samples, `|∂φ/∂fx|/lx ≤ π` and
+/// `|∂φ/∂fy|/ly ≤ π`. With `u = λfx`, `v = λfy`, `qx = 2z/lx`, `qy = 2z/ly`:
+///
+/// `u²(qx² + 1) + v² ≤ 1`  and  `u² + v²(qy² + 1) ≤ 1`.
+///
+/// Geometrically, each kept plane wave moves at most half a window sideways
+/// along each axis over `z`. Both ellipses lie inside `u² + v² ≤ 1`, so every
+/// evanescent wave is dropped. On an axis this is Matsushima & Shimobaba's
+/// limit ([`band_limit_frequency`]); the 2-D form also holds at the corners
+/// of the frequency plane, where a per-axis square would not.
+pub fn within_band_limit(fx: f64, fy: f64, wavelength: f64, z: f64, lx: f64, ly: f64) -> bool {
+    let (u2, v2) = ((wavelength * fx).powi(2), (wavelength * fy).powi(2));
+    let (qx, qy) = (2.0 * z / lx, 2.0 * z / ly);
+    u2 * (qx * qx + 1.0) + v2 <= 1.0 && u2 + v2 * (qy * qy + 1.0) <= 1.0
 }
 
 /// Exact free-space transfer function `H(fx, fy; z)`.
@@ -62,7 +70,8 @@ pub fn transfer_function(fx: f64, fy: f64, wavelength: f64, z: f64) -> Complex {
     }
 }
 
-/// Band limit `1 / (λ·√((2·Δf·z)² + 1))` with frequency spacing `Δf = 1/L`.
+/// On-axis band limit `1 / (λ·√((2·Δf·z)² + 1))` with frequency spacing
+/// `Δf = 1/L` (Matsushima & Shimobaba, Opt. Express 17, 19662, 2009).
 pub fn band_limit_frequency(wavelength: f64, z: f64, window: f64) -> f64 {
     let two_df_z = 2.0 * z / window;
     1.0 / (wavelength * (two_df_z * two_df_z + 1.0).sqrt())
@@ -206,6 +215,35 @@ mod tests {
         );
         let one_step = angular_spectrum(&f, WAVELENGTH, 5e-5, false);
         assert!(max_err(&two_steps, &one_step) < 1e-12);
+    }
+
+    #[test]
+    fn band_limit_holds_off_axis_and_drops_evanescent_corners() {
+        // L = 2.048 mm, z = 0.5 mm: f_lim ≈ 0.9/λ, below the Nyquist
+        // frequency for dx = 0.25 µm.
+        let (l, z) = (2.048e-3, 0.5e-3);
+        let f_lim = band_limit_frequency(WAVELENGTH, z, l);
+        assert!(within_band_limit(0.9999 * f_lim, 0.0, WAVELENGTH, z, l, l));
+        assert!(!within_band_limit(1.0001 * f_lim, 0.0, WAVELENGTH, z, l, l));
+        // Inside the per-axis square but evanescent: must be dropped.
+        let corner = 0.95 * f_lim;
+        assert!(2.0 * (WAVELENGTH * corner).powi(2) > 1.0);
+        assert!(!within_band_limit(corner, corner, WAVELENGTH, z, l, l));
+        // Every kept wave moves at most L/2 sideways along x and along y.
+        for i in 0..=200 {
+            for j in 0..=200 {
+                let (fx, fy) = (i as f64 / 200.0 * f_lim, j as f64 / 200.0 * f_lim);
+                if !within_band_limit(fx, fy, WAVELENGTH, z, l, l) {
+                    continue;
+                }
+                let (u, v) = (WAVELENGTH * fx, WAVELENGTH * fy);
+                let cos = (1.0 - u * u - v * v).sqrt();
+                assert!(
+                    z * u.max(v) / cos <= l / 2.0 * (1.0 + 1e-12),
+                    "({fx}, {fy})"
+                );
+            }
+        }
     }
 
     #[test]

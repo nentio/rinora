@@ -71,24 +71,32 @@ $\mathrm{sinc}(f\Delta x) = 1 - (\pi f \Delta x)^2/6 + \dots$, so the error
 is $O(\Delta x^2)$. Validation study 1 measures this second-order
 convergence.
 
-**Transfer-function sampling and the band limit** (`band_limit_frequency`).
-$H$ is sampled at spacing $\Delta f = 1/L$. Its phase changes with $f_x$ at
-the rate $2\pi z\lambda f_x / \sqrt{1-(\lambda f_x)^2}$, and sampling it
-without aliasing requires that rate times $\Delta f$ to stay below $\pi$.
-That holds up to
+**Transfer-function sampling and the band limit** (`within_band_limit`).
+$H$ is sampled at spacings $\Delta f_x = 1/L_x$ and $\Delta f_y = 1/L_y$.
+Sampling it without aliasing requires its phase
+$\varphi = 2\pi z\sqrt{\lambda^{-2} - f_x^2 - f_y^2}$ to change by at most
+$\pi$ between neighbouring samples:
+$|\partial\varphi/\partial f_x|\,\Delta f_x \le \pi$, and likewise in $y$.
+With $u = \lambda f_x$, $v = \lambda f_y$ and $q_{x,y} = 2z/L_{x,y}$, this
+is a pair of ellipses:
+
+$$u^2(q_x^2 + 1) + v^2 \le 1 \qquad\text{and}\qquad u^2 + v^2(q_y^2 + 1) \le 1 .$$
+
+$H$ is set to zero outside them. On an axis ($v = 0$) this is Matsushima &
+Shimobaba's limit (*Opt. Express* 17, 19662, 2009),
 
 $$f_\text{lim} = \frac{1}{\lambda\sqrt{(2\Delta f\,z)^2 + 1}}$$
 
-(Matsushima & Shimobaba, *Opt. Express* 17, 19662, 2009), applied per axis.
-Beyond $f_\text{lim}$, $H$ is set to zero. Because $f_\text{lim} < 1/\lambda$,
-this also drops every evanescent wave, which is harmless for
-$z \gg \lambda$. Geometrically, the kept waves have
-$\tan\theta \le L/(2z)$: they move at most half a window sideways, so
-aliased copies cannot reach the region of interest. The price is that
-steeper light is discarded, and `simulate` reports the power kept. The
-original method also pads the window by a factor of two; here the user's
-window plays that role. Without the band limit, under-sized windows give
-errors of several percent (validation study 2).
+(`band_limit_frequency`). Their paper applies it per axis, as a square in the
+frequency plane, but that square's corners violate the condition; the
+ellipses also hold off-axis. Geometrically, every kept plane wave moves at
+most half a window sideways along each axis over the distance $z$, so aliased
+copies cannot reach the region of interest. Both ellipses lie inside
+$u^2 + v^2 \le 1$, so every evanescent wave is dropped, which is harmless for
+$z \gg \lambda$. The price is that steeper light is discarded, and `simulate`
+reports the power kept. The original method also pads the window by a factor
+of two; here the user's window plays that role. Without the band limit,
+under-sized windows give errors of several percent (validation study 2).
 
 **FFT** (`fft.rs`). An iterative radix-2 Cooley–Tukey transform, unscaled
 forward and $1/N$ inverse. Twiddle factors are evaluated directly, not by

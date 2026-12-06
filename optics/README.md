@@ -21,7 +21,7 @@ way to pull in a crate by accident. Binaries go to `../target/optics/`.
 
 ```sh
 cd optics
-make test       # unit tests (42)
+make test       # unit tests (43)
 make lint       # clippy -D warnings and rustfmt --check
 make run        # default simulation, images written to ./out
 make validate   # convergence studies, printed as Markdown tables (~3 s)
@@ -110,7 +110,8 @@ Each module is one stage of the pipeline, and each carries its own tests.
   modelled.
 - **Periodic window.** The DFT makes the window periodic. Nothing is
   zero-padded implicitly: the window `nx·dx` must contain the diffracted
-  light, and the band limit discards waves steeper than `tan θ = L/(2z)`. The
+  light, and the band limit discards waves that would move more than half a
+  window sideways (`tan θ > L/(2z)` on axis). The
   summary reports the fraction of power kept. With the default 8.2 mm window,
   1.8 % of the power is discarded and the intensity error is about 0.4 %.
 - **Resolution and window are coupled.** Finer sampling represents wider
