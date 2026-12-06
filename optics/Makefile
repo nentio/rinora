@@ -22,6 +22,7 @@ test: $(OUT)/optics-tests
 	$(OUT)/optics-tests
 
 lint:
+	@mkdir -p $(OUT)
 	clippy-driver --edition 2024 -D warnings -o $(OUT)/clippy src/main.rs
 	clippy-driver --edition 2024 -D warnings --test -o $(OUT)/clippy-tests src/main.rs
 	rustfmt --edition 2024 --check src/main.rs
