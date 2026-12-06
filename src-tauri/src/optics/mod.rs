@@ -4,3 +4,4 @@
 //! user interface. All quantities are `f64` in SI units (metres, W/m², …).
 
 pub mod complex;
+pub mod fft;
