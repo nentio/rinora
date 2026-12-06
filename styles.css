@@ -321,3 +321,11 @@ button:hover {
   stroke-width: 0.8;
   stroke-dasharray: 3 3;
 }
+
+.stale {
+  margin: 0;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-radius: 5px;
+  padding: 8px 12px;
+}

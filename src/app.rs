@@ -85,6 +85,8 @@ pub fn App() -> impl IntoView {
     let form = RwSignal::new(Form::one_d());
     let result = RwSignal::new(None::<Result<SimulationResponse, String>>);
     let running = RwSignal::new(false);
+    // Parameters of the run whose results are on screen.
+    let submitted = RwSignal::new(None::<SimulationRequest>);
     let log_scale = RwSignal::new(false);
     let relative_phase = RwSignal::new(true);
 
@@ -94,6 +96,7 @@ pub fn App() -> impl IntoView {
         }
         running.set(true);
         let request = form.get_untracked().request();
+        submitted.set(Some(request));
         spawn_local(async move {
             result.set(Some(api::simulate(request).await));
             running.set(false);
@@ -167,6 +170,15 @@ pub fn App() -> impl IntoView {
 
             <section class="results">
                 <Setup request=Signal::derive(move || form.get().request())/>
+                <Show when=move || {
+                    result.with(Option::is_some) && submitted.get() != Some(form.get().request())
+                }>
+                    <p class="stale">
+                        "The parameters have changed since the last run: the setup above shows \
+                         the new ones, the results below the previous ones. Run the simulation \
+                         to update them."
+                    </p>
+                </Show>
                 <div class="toggles">
                     <label>
                         <input
