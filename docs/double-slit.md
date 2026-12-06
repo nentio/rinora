@@ -99,7 +99,9 @@ and the validation below shows second-order convergence.
 * The window should hold the first two diffraction lobes of each slit:
   `L/2 ≥ (d + a)/2 + 2λz/a`.
 * Far-field fringes should span at least 4 samples: `λz/d ≥ 4·dx`.
-* Without the band limit: `z ≤ nx·dx²/λ`.
+* Without the band limit: `z ≤ nx·dx²/λ` (and `z ≤ ny·dy²/λ` in 2-D).
+* The slits must lie inside the sampled cells: `d + a ≤ (nx − 1)·dx` and
+  `h ≤ (ny − 1)·dy`. This one is enforced; the parameters are rejected otherwise.
 
 ## 3. Reference solutions
 
@@ -261,6 +263,8 @@ reference is implemented, so 2-D is validated only against Fresnel.
   `z₁` then `z₂` equals `z₁ + z₂`.
 * The open area of the sampled aperture equals `2ah` exactly, even for edges
   between samples.
+* The 2-D band limit keeps only components whose sideways travel stays within
+  half the window on both axes.
 
 ## 5. Limitations
 
@@ -287,6 +291,7 @@ reference is implemented, so 2-D is validated only against Fresnel.
   2048 × 512 run takes noticeably longer than in release.
 * **Display data.** The UI receives maps reduced to at most 512 × 256 (intensity
   averaged in blocks, phase taken at block centres) and profiles of at most 2048
-  points. Raw phase `arg U` varies faster than the display can show in the far
+  points over 1.5× the diffraction-pattern half-width, so a large window does not
+  thin out the plotted fringes. Raw phase `arg U` varies faster than the display can show in the far
   field, which is why the UI defaults to the phase relative to a spherical wave
   from the slits.
