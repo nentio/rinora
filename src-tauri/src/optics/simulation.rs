@@ -233,6 +233,20 @@ mod tests {
     }
 
     #[test]
+    fn one_dimensional_run_ignores_dy() {
+        let p = Params {
+            nx: 4096,
+            dx: 4e-6,
+            distance: 0.1,
+            ..Params::default()
+        };
+        let reference = run(&p).unwrap().screen.values;
+        for dy in [0.0, f64::NAN, -1.0] {
+            assert_eq!(run(&Params { dy, ..p }).unwrap().screen.values, reference);
+        }
+    }
+
+    #[test]
     fn invalid_parameters_are_reported() {
         assert!(
             run(&Params {

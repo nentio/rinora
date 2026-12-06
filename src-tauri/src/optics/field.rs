@@ -46,6 +46,9 @@ impl Grid {
 
     /// `y` coordinate of row `i` (m); `0` on a 1-D grid.
     pub fn y(&self, i: usize) -> f64 {
+        if self.is_1d() {
+            return 0.0;
+        }
         (i as f64 - (self.ny / 2) as f64) * self.dy
     }
 
@@ -123,7 +126,7 @@ mod tests {
             nx: 8,
             ny: 1,
             dx: 0.5,
-            dy: 1.0,
+            dy: f64::NAN,
         };
         assert!(line.is_1d());
         assert_eq!(line.y(0), 0.0);

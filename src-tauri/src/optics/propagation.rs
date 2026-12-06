@@ -45,7 +45,12 @@ pub fn transfer_function(
 ) -> Vec<Complex> {
     assert!(distance >= 0.0, "propagation distance must be non-negative");
     let fx = fft::frequencies(grid.nx, grid.dx);
-    let fy = fft::frequencies(grid.ny, grid.dy);
+    // A 1-D field is uniform along y; dy is unused there and may be anything.
+    let fy = if grid.is_1d() {
+        vec![0.0]
+    } else {
+        fft::frequencies(grid.ny, grid.dy)
+    };
     let inv_lambda = 1.0 / wavelength;
     let carrier = Complex::cis(2.0 * PI * inv_lambda * distance);
     let limit_x = band_limit_frequency(wavelength, distance, grid.width());
