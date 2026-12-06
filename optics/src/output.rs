@@ -66,17 +66,19 @@ pub fn line_plot(
         escape(title)
     );
 
-    for t in ticks(x0, x1) {
+    let (x_step, x_ticks) = ticks(x0, x1);
+    for t in x_ticks {
         let p = px(t);
         let _ = writeln!(
             svg,
             r##"<line x1="{p:.1}" y1="{TOP}" x2="{p:.1}" y2="{:.1}" stroke="#e5e5e5"/><text x="{p:.1}" y="{:.1}" text-anchor="middle">{}</text>"##,
             TOP + ph,
             TOP + ph + 18.0,
-            fmt_tick(t)
+            fmt_tick(t, x_step)
         );
     }
-    for t in ticks(0.0, y1) {
+    let (y_step, y_ticks) = ticks(0.0, y1);
+    for t in y_ticks {
         let p = py(t);
         let _ = writeln!(
             svg,
@@ -84,7 +86,7 @@ pub fn line_plot(
             LEFT + pw,
             LEFT - 6.0,
             p + 4.0,
-            fmt_tick(t)
+            fmt_tick(t, y_step)
         );
     }
     let _ = writeln!(
@@ -139,8 +141,8 @@ pub fn line_plot(
     svg
 }
 
-/// "Nice" tick positions (steps of 1, 2 or 5 × 10ⁿ) covering `[lo, hi]`.
-fn ticks(lo: f64, hi: f64) -> Vec<f64> {
+/// "Nice" tick step (1, 2 or 5 × 10ⁿ) and tick positions covering `[lo, hi]`.
+fn ticks(lo: f64, hi: f64) -> (f64, Vec<f64>) {
     let raw = (hi - lo) / 6.0;
     let mag = 10f64.powf(raw.log10().floor());
     let step = [1.0, 2.0, 5.0, 10.0]
@@ -150,13 +152,21 @@ fn ticks(lo: f64, hi: f64) -> Vec<f64> {
         .unwrap_or(10.0 * mag);
     let first = (lo / step).ceil() as i64;
     let last = (hi / step).floor() as i64;
-    (first..=last).map(|k| k as f64 * step).collect()
+    (step, (first..=last).map(|k| k as f64 * step).collect())
 }
 
-fn fmt_tick(v: f64) -> String {
-    let s = format!("{:.6}", v);
-    let s = s.trim_end_matches('0').trim_end_matches('.');
-    if s == "-0" { "0".into() } else { s.into() }
+/// Label for tick `v` on an axis with spacing `step`: as many decimals as
+/// `step` needs, or scientific notation for very small or large steps (tiny
+/// intensities far from the slits would otherwise all print as `0`).
+fn fmt_tick(v: f64, step: f64) -> String {
+    if v == 0.0 {
+        return "0".into();
+    }
+    if !(1e-3..1e6).contains(&step) {
+        return format!("{v:.1e}").replace(".0e", "e");
+    }
+    let decimals = (-step.log10().floor()).max(0.0) as usize;
+    format!("{v:.decimals$}")
 }
 
 fn escape(s: &str) -> String {
@@ -180,16 +190,23 @@ mod tests {
 
     #[test]
     fn ticks_are_round_numbers_inside_the_range() {
-        let t = ticks(0.0, 1.0);
+        let (step, t) = ticks(0.0, 1.0);
+        assert!((step - 0.2).abs() < 1e-15);
         assert_eq!(t.len(), 6);
         for (k, v) in t.iter().enumerate() {
             assert!((v - 0.2 * k as f64).abs() < 1e-12);
         }
-        let t = ticks(-4.1, 4.1);
+        let (_, t) = ticks(-4.1, 4.1);
         assert_eq!(t.first(), Some(&-4.0));
         assert_eq!(t.last(), Some(&4.0));
-        assert_eq!(fmt_tick(0.6000000000000001), "0.6");
-        assert_eq!(fmt_tick(-0.0), "0");
+        assert_eq!(fmt_tick(0.6000000000000001, 0.2), "0.6");
+        assert_eq!(fmt_tick(-0.0, 0.2), "0");
+        assert_eq!(fmt_tick(4.0, 2.0), "4");
+        assert_eq!(fmt_tick(0.05, 0.05), "0.05");
+        // Tiny intensities keep distinct labels.
+        let (step, t) = ticks(0.0, 7e-9);
+        let labels: Vec<String> = t.iter().map(|&v| fmt_tick(v, step)).collect();
+        assert_eq!(labels, ["0", "2e-9", "4e-9", "6e-9"]);
     }
 
     #[test]
