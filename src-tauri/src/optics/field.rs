@@ -105,7 +105,12 @@ mod tests {
 
     #[test]
     fn grid_is_centred_on_the_axis() {
-        let grid = Grid { nx: 8, ny: 4, dx: 0.5, dy: 2.0 };
+        let grid = Grid {
+            nx: 8,
+            ny: 4,
+            dx: 0.5,
+            dy: 2.0,
+        };
         assert_eq!(grid.x(0), -2.0);
         assert_eq!(grid.x(4), 0.0);
         assert_eq!(grid.x(7), 1.5);
@@ -114,21 +119,36 @@ mod tests {
         assert_eq!(grid.height(), 8.0);
         assert!(!grid.is_1d());
 
-        let line = Grid { nx: 8, ny: 1, dx: 0.5, dy: 1.0 };
+        let line = Grid {
+            nx: 8,
+            ny: 1,
+            dx: 0.5,
+            dy: 1.0,
+        };
         assert!(line.is_1d());
         assert_eq!(line.y(0), 0.0);
     }
 
     #[test]
     fn plane_wave_has_uniform_intensity_and_expected_power() {
-        let grid = Grid { nx: 16, ny: 8, dx: 1e-6, dy: 2e-6 };
+        let grid = Grid {
+            nx: 16,
+            ny: 8,
+            dx: 1e-6,
+            dy: 2e-6,
+        };
         let field = Field::plane_wave(grid, 500e-9, 3.0);
         assert!(field.intensity().iter().all(|&i| i == 9.0));
         assert!(field.phase().iter().all(|&p| p == 0.0));
         let expected = 9.0 * grid.width() * grid.height();
         assert!((field.power() - expected).abs() < 1e-12 * expected);
 
-        let line = Grid { nx: 16, ny: 1, dx: 1e-6, dy: 1.0 };
+        let line = Grid {
+            nx: 16,
+            ny: 1,
+            dx: 1e-6,
+            dy: 1.0,
+        };
         let field = Field::plane_wave(line, 500e-9, 3.0);
         assert!((field.power() - 9.0 * line.width()).abs() < 1e-18);
     }

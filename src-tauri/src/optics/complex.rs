@@ -122,6 +122,9 @@ mod tests {
         assert!((z.arg() - PI / 3.0).abs() < 1e-15);
         assert_eq!(Complex::new(3.0, 4.0).norm_sqr(), 25.0);
         assert!(close(Complex::cis(PI / 2.0), Complex::I));
-        assert!(close(Complex::cis(0.3) * Complex::cis(0.4), Complex::cis(0.7)));
+        assert!(close(
+            Complex::cis(0.3) * Complex::cis(0.4),
+            Complex::cis(0.7)
+        ));
     }
 }

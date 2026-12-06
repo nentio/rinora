@@ -29,11 +29,20 @@ pub fn propagate(field: &Field, distance: f64, band_limit: bool) -> Field {
         *u = *u * *h;
     }
     fft::ifft2(&mut values, grid.nx, grid.ny);
-    Field { grid, wavelength: field.wavelength, values }
+    Field {
+        grid,
+        wavelength: field.wavelength,
+        values,
+    }
 }
 
 /// Transfer function `H(fx, fy; z)` on the DFT frequency grid, row-major.
-pub fn transfer_function(grid: &Grid, wavelength: f64, distance: f64, band_limit: bool) -> Vec<Complex> {
+pub fn transfer_function(
+    grid: &Grid,
+    wavelength: f64,
+    distance: f64,
+    band_limit: bool,
+) -> Vec<Complex> {
     assert!(distance >= 0.0, "propagation distance must be non-negative");
     let fx = fft::frequencies(grid.nx, grid.dx);
     let fy = fft::frequencies(grid.ny, grid.dy);
@@ -93,7 +102,12 @@ mod tests {
 
     #[test]
     fn plane_wave_gains_phase_kz() {
-        let grid = Grid { nx: 64, ny: 32, dx: 2e-6, dy: 3e-6 };
+        let grid = Grid {
+            nx: 64,
+            ny: 32,
+            dx: 2e-6,
+            dy: 3e-6,
+        };
         let wavelength = 632.8e-9;
         let z = 0.123;
         let field = Field::plane_wave(grid, wavelength, 1.5);
@@ -108,14 +122,21 @@ mod tests {
     #[test]
     fn tilted_plane_wave_follows_exact_dispersion_relation() {
         // A strongly tilted wave (sin θ ≈ 0.39) checks the non-paraxial phase.
-        let grid = Grid { nx: 256, ny: 1, dx: 0.4e-6, dy: 1.0 };
+        let grid = Grid {
+            nx: 256,
+            ny: 1,
+            dx: 0.4e-6,
+            dy: 1.0,
+        };
         let wavelength = 500e-9;
         let fx = 50.0 / grid.width();
         let z = 1e-3;
         let field = Field {
             grid,
             wavelength,
-            values: (0..grid.nx).map(|j| Complex::cis(2.0 * PI * fx * grid.x(j))).collect(),
+            values: (0..grid.nx)
+                .map(|j| Complex::cis(2.0 * PI * fx * grid.x(j)))
+                .collect(),
         };
         let out = propagate(&field, z, false);
         let kz = 2.0 * PI * z * (1.0 / (wavelength * wavelength) - fx * fx).sqrt();
@@ -128,14 +149,21 @@ mod tests {
     #[test]
     fn evanescent_wave_decays() {
         // dx < λ/2, so the grid resolves frequencies above 1/λ.
-        let grid = Grid { nx: 64, ny: 1, dx: 0.1e-6, dy: 1.0 };
+        let grid = Grid {
+            nx: 64,
+            ny: 1,
+            dx: 0.1e-6,
+            dy: 1.0,
+        };
         let wavelength = 500e-9;
         let fx = 20.0 / grid.width(); // 3.125/µm > 1/λ = 2/µm
         let z = 0.2e-6;
         let field = Field {
             grid,
             wavelength,
-            values: (0..grid.nx).map(|j| Complex::cis(2.0 * PI * fx * grid.x(j))).collect(),
+            values: (0..grid.nx)
+                .map(|j| Complex::cis(2.0 * PI * fx * grid.x(j)))
+                .collect(),
         };
         let out = propagate(&field, z, false);
         let decay = (-2.0 * PI * z * (fx * fx - 1.0 / (wavelength * wavelength)).sqrt()).exp();
@@ -146,7 +174,12 @@ mod tests {
 
     #[test]
     fn unitary_without_band_limit_and_composes() {
-        let grid = Grid { nx: 128, ny: 64, dx: 5e-6, dy: 5e-6 };
+        let grid = Grid {
+            nx: 128,
+            ny: 64,
+            dx: 5e-6,
+            dy: 5e-6,
+        };
         let mut field = Field::plane_wave(grid, 633e-9, 1.0);
         for (n, u) in field.values.iter_mut().enumerate() {
             *u = Complex::new((n as f64 * 0.37).sin(), (n as f64 * 0.11).cos());
@@ -175,7 +208,12 @@ mod tests {
         let tan = sin / (1.0 - sin * sin).sqrt();
         assert!((z * tan - window / 2.0).abs() < 1e-12);
 
-        let grid = Grid { nx: 256, ny: 1, dx: window / 256.0, dy: 1.0 };
+        let grid = Grid {
+            nx: 256,
+            ny: 1,
+            dx: window / 256.0,
+            dy: 1.0,
+        };
         let h = transfer_function(&grid, wavelength, z, true);
         let fx = fft::frequencies(grid.nx, grid.dx);
         for (h, fx) in h.iter().zip(fx) {

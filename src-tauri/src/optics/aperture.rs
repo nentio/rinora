@@ -38,8 +38,12 @@ impl DoubleSlit {
                     return 1.0;
                 }
                 let y = grid.y(i);
-                overlap(y - grid.dy / 2.0, y + grid.dy / 2.0, -self.height / 2.0, self.height / 2.0)
-                    / grid.dy
+                overlap(
+                    y - grid.dy / 2.0,
+                    y + grid.dy / 2.0,
+                    -self.height / 2.0,
+                    self.height / 2.0,
+                ) / grid.dy
             })
             .collect();
         open_y
@@ -68,8 +72,17 @@ mod tests {
     #[test]
     fn open_area_equals_slit_area() {
         // Edges deliberately not aligned with cell boundaries.
-        let slits = DoubleSlit { width: 13.3e-6, separation: 61.7e-6, height: 41.1e-6 };
-        let grid = Grid { nx: 256, ny: 128, dx: 1e-6, dy: 1e-6 };
+        let slits = DoubleSlit {
+            width: 13.3e-6,
+            separation: 61.7e-6,
+            height: 41.1e-6,
+        };
+        let grid = Grid {
+            nx: 256,
+            ny: 128,
+            dx: 1e-6,
+            dy: 1e-6,
+        };
         let t = slits.transmittance(&grid);
         let area: f64 = t.iter().sum::<f64>() * grid.dx * grid.dy;
         let expected = 2.0 * slits.width * slits.height;
@@ -79,8 +92,17 @@ mod tests {
 
     #[test]
     fn one_dimensional_profile() {
-        let slits = DoubleSlit { width: 2.0, separation: 6.0, height: 0.0 };
-        let grid = Grid { nx: 16, ny: 1, dx: 1.0, dy: 1.0 };
+        let slits = DoubleSlit {
+            width: 2.0,
+            separation: 6.0,
+            height: 0.0,
+        };
+        let grid = Grid {
+            nx: 16,
+            ny: 1,
+            dx: 1.0,
+            dy: 1.0,
+        };
         let t = slits.transmittance(&grid);
         // Slits cover [-4, -2] and [2, 4]; samples sit at x = j − 8.
         let expected = [
@@ -91,8 +113,17 @@ mod tests {
 
     #[test]
     fn apply_blocks_light_outside_slits() {
-        let slits = DoubleSlit { width: 2.0, separation: 6.0, height: 0.0 };
-        let grid = Grid { nx: 16, ny: 1, dx: 1.0, dy: 1.0 };
+        let slits = DoubleSlit {
+            width: 2.0,
+            separation: 6.0,
+            height: 0.0,
+        };
+        let grid = Grid {
+            nx: 16,
+            ny: 1,
+            dx: 1.0,
+            dy: 1.0,
+        };
         let mut field = Field::plane_wave(grid, 1.0, 2.0);
         slits.apply(&mut field);
         assert_eq!(field.values[8].abs(), 0.0);

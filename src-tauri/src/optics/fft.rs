@@ -38,7 +38,11 @@ pub fn frequencies(n: usize, d: f64) -> Vec<f64> {
     let span = n as f64 * d;
     (0..n)
         .map(|k| {
-            let k = if k < n.div_ceil(2) { k as f64 } else { k as f64 - n as f64 };
+            let k = if k < n.div_ceil(2) {
+                k as f64
+            } else {
+                k as f64 - n as f64
+            };
             k / span
         })
         .collect()
@@ -46,7 +50,10 @@ pub fn frequencies(n: usize, d: f64) -> Vec<f64> {
 
 fn transform(data: &mut [Complex], sign: f64) {
     let n = data.len();
-    assert!(n.is_power_of_two(), "FFT length must be a power of two, got {n}");
+    assert!(
+        n.is_power_of_two(),
+        "FFT length must be a power of two, got {n}"
+    );
     if n == 1 {
         return;
     }
@@ -118,14 +125,19 @@ mod tests {
     fn signal(n: usize) -> Vec<Complex> {
         let mut state = 12345_u64;
         let mut next = move || {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (state >> 11) as f64 / (1u64 << 53) as f64 - 0.5
         };
         (0..n).map(|_| Complex::new(next(), next())).collect()
     }
 
     fn max_error(a: &[Complex], b: &[Complex]) -> f64 {
-        a.iter().zip(b).map(|(x, y)| (*x - *y).abs()).fold(0.0, f64::max)
+        a.iter()
+            .zip(b)
+            .map(|(x, y)| (*x - *y).abs())
+            .fold(0.0, f64::max)
     }
 
     #[test]
