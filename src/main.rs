@@ -1,5 +1,6 @@
 mod api;
 mod app;
+mod image;
 mod plot;
 
 use app::*;

@@ -1,4 +1,5 @@
-use crate::api::{self, Profile, SimulationRequest, SimulationResponse};
+use crate::api::{self, Map, Profile, SimulationRequest, SimulationResponse};
+use crate::image::{bmp_data_url, intensity_color, phase_color};
 use crate::plot::{LineChart, Series};
 use std::f64::consts::PI;
 use leptos::prelude::*;
@@ -183,11 +184,104 @@ pub fn App() -> impl IntoView {
                     </label>
                 </div>
                 {move || response().map(|r| view! {
+                    <ScreenMaps map=r.map.clone() log_scale relative_phase/>
                     <Profiles profile=r.profile.clone() log_scale relative_phase/>
                     <Summary response=r/>
                 })}
             </section>
         </main>
+    }
+}
+
+/// Intensity and phase over the whole screen window.
+#[component]
+fn ScreenMaps(map: Map, log_scale: RwSignal<bool>, relative_phase: RwSignal<bool>) -> impl IntoView {
+    let peak = map.intensity.iter().copied().fold(0.0f32, f32::max) as f64;
+    let scaled = move |i: f64, log: bool| {
+        if log {
+            ((i / peak).max(1e-300).log10() + 6.0) / 6.0
+        } else {
+            i / peak
+        }
+    };
+    let (w, h) = (map.columns, map.rows);
+    let width = map.x_max - map.x_min;
+    // 1-D maps are a single row: draw them as a strip.
+    let style = if h == 1 {
+        "height: 48px".to_string()
+    } else {
+        format!("aspect-ratio: {}", width / (map.y_max - map.y_min))
+    };
+    let extent = if h == 1 {
+        format!("x from {} to {}; uniform along y", length(map.x_min), length(map.x_max))
+    } else {
+        format!(
+            "x from {} to {}, y from {} to {}",
+            length(map.x_min),
+            length(map.x_max),
+            length(map.y_min),
+            length(map.y_max)
+        )
+    };
+    let intensity_bar = move |log: bool| {
+        let colors: Vec<_> = (0..256).map(|i| intensity_color(i as f64 / 255.0)).collect();
+        let scale = if log { "log₁₀(I/I_max) from −6 to 0" } else { "I/I_max from 0 to 1" };
+        (bmp_data_url(256, 1, &colors), format!("{scale}; I_max = {peak:.3e} W/m²"))
+    };
+    let phase_bar = bmp_data_url(
+        256,
+        1,
+        &(0..256).map(|i| phase_color(-PI + 2.0 * PI * i as f64 / 255.0)).collect::<Vec<_>>(),
+    );
+    let intensity_map = map.intensity.clone();
+    let map_for_phase = map.clone();
+    view! {
+        <div class="panel">
+            <h2>"Screen intensity"</h2>
+            {
+                let style = style.clone();
+                move || {
+                    let log = log_scale.get();
+                    let pixels: Vec<_> = intensity_map
+                        .iter()
+                        .map(|&i| intensity_color(scaled(i as f64, log)))
+                        .collect();
+                    let (bar, caption) = intensity_bar(log);
+                    view! {
+                        <img class="map" style=style.clone() src=bmp_data_url(w, h, &pixels)/>
+                        <div class="colorbar"><img src=bar/><span>{caption}</span></div>
+                    }
+                }
+            }
+            <p class="hint">{extent.clone()}</p>
+        </div>
+        <div class="panel">
+            <h2>"Screen phase"</h2>
+            {move || {
+                let phases = if relative_phase.get() {
+                    &map_for_phase.relative_phase
+                } else {
+                    &map_for_phase.phase
+                };
+                // Where there is (almost) no light the phase is meaningless: grey.
+                let pixels: Vec<_> = phases
+                    .iter()
+                    .zip(&map_for_phase.intensity)
+                    .map(|(&p, &i)| {
+                        if (i as f64) < 1e-5 * peak { [128, 128, 128] } else { phase_color(p as f64) }
+                    })
+                    .collect();
+                view! { <img class="map" style=style.clone() src=bmp_data_url(w, h, &pixels)/> }
+            }}
+            <div class="colorbar">
+                <img src=phase_bar/>
+                <span>
+                    {move || if relative_phase.get() { "arg(U·e^{−ikr})" } else { "arg U" }}
+                    " from −π to π; grey where I < 10⁻⁵ I_max"
+                </span>
+            </div>
+            <p class="hint">{extent}</p>
+        </div>
     }
 }
 

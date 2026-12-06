@@ -256,3 +256,26 @@ button:hover {
   align-items: center;
   gap: 5px;
 }
+
+.map {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+  border-radius: 4px;
+}
+
+.colorbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.colorbar img {
+  width: 160px;
+  height: 10px;
+  image-rendering: pixelated;
+  border-radius: 2px;
+}
