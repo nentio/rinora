@@ -155,9 +155,9 @@ the exact solution for $0.036\ \text{m} \le z \le 9.1\ \text{m}$. Over that
 range the region keeps roughly the same angles ($\approx 2\lambda/a$), and
 the field error grows with $z$ from 3.4e-3 to 0.29. These figures do not
 extend to shorter distances. There the aperture's own extent makes the
-angles in the region larger, and the Fresnel error grows quickly (several
-percent in intensity at $z = 0.1$ mm), so it must not be read as an ASM
-error.
+angles in the region larger, and the Fresnel error grows quickly: 0.5 % in
+intensity at $z = 5$ mm and 5 % at $z = 1$ mm (one-off comparison with the
+exact solution). It must not be read as an ASM error.
 
 ### 4.3 Fraunhofer (far-field) diffraction
 
