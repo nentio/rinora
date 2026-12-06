@@ -35,27 +35,40 @@ pub fn relative_l2_complex(a: &[Complex], b: &[Complex]) -> f64 {
     (err / norm).sqrt()
 }
 
-/// Positions of the dark fringes (local intensity minima below a quarter of
-/// the peak) within `|x| ≤ x_max`, refined to sub-sample accuracy with a
-/// parabola through each minimum and its two neighbours. `x` must be
-/// uniformly spaced and increasing.
+/// Positions of the dark fringes within `|x| ≤ x_max`, refined to sub-sample
+/// accuracy with a parabola through each minimum and its two neighbours.
+/// `x` must be uniformly spaced and increasing.
 ///
-/// Dark fringes are used rather than bright ones because, in the far field,
-/// they are the zeros of `cos²(π d sin θ / λ)` and the single-slit envelope
-/// does not move them, whereas it pulls bright fringes towards the axis.
-pub fn dark_fringes(x: &[f64], intensity: &[f64], x_max: f64) -> Vec<f64> {
+/// A dark fringe is a local minimum below a quarter of the peak that is also
+/// the lowest such minimum within `±min_separation`. The second condition
+/// rejects the small ripple (e.g. from the band-limit cut-off) that creates
+/// extra local minima on dim, slowly varying parts of the pattern.
+pub fn dark_fringes(x: &[f64], intensity: &[f64], x_max: f64, min_separation: f64) -> Vec<f64> {
     assert_eq!(x.len(), intensity.len());
     let inside = |i: usize| x[i].abs() <= x_max;
     let peak = (0..x.len())
         .filter(|&i| inside(i))
         .map(|i| intensity[i])
         .fold(0.0, f64::max);
-    let dx = x[1] - x[0];
-    (1..x.len() - 1)
+    let candidates: Vec<usize> = (1..x.len().saturating_sub(1))
         .filter(|&i| {
             let (l, c, r) = (intensity[i - 1], intensity[i], intensity[i + 1]);
             inside(i) && c < 0.25 * peak && c < l && c <= r
         })
+        .collect();
+    let lowest_nearby = |i: usize| {
+        candidates.iter().all(|&j| {
+            j == i
+                || (x[j] - x[i]).abs() > min_separation
+                || intensity[j] > intensity[i]
+                || (intensity[j] == intensity[i] && j > i)
+        })
+    };
+    let dx = x[1] - x[0];
+    candidates
+        .iter()
+        .copied()
+        .filter(|&i| lowest_nearby(i))
         .map(|i| {
             let (l, c, r) = (intensity[i - 1], intensity[i], intensity[i + 1]);
             x[i] + 0.5 * dx * (l - r) / (l - 2.0 * c + r)
@@ -63,10 +76,20 @@ pub fn dark_fringes(x: &[f64], intensity: &[f64], x_max: f64) -> Vec<f64> {
         .collect()
 }
 
-/// Mean distance between adjacent dark fringes within `|x| ≤ x_max`, or
-/// `None` if fewer than two are found.
-pub fn fringe_spacing(x: &[f64], intensity: &[f64], x_max: f64) -> Option<f64> {
-    let dark = dark_fringes(x, intensity, x_max);
+/// Mean distance between adjacent dark fringes of a double-slit profile, or
+/// `None` if fewer than two are found. Searches
+/// `|x| ≤ fringe_search_half_width` and merges minima closer than half the
+/// expected period `λz/d`, so spacings within ±50 % of it are measurable.
+pub fn fringe_spacing(
+    x: &[f64],
+    intensity: &[f64],
+    slit: &DoubleSlit,
+    wavelength: f64,
+    z: f64,
+) -> Option<f64> {
+    let period = wavelength * z / slit.separation;
+    let half_width = fringe_search_half_width(slit, wavelength, z);
+    let dark = dark_fringes(x, intensity, half_width, 0.5 * period);
     match (dark.first(), dark.last()) {
         (Some(first), Some(last)) if dark.len() >= 2 => {
             Some((last - first) / (dark.len() - 1) as f64)
@@ -89,7 +112,7 @@ mod tests {
     }
 
     #[test]
-    fn dark_fringe_spacing_is_sub_sample_accurate_and_envelope_independent() {
+    fn dark_fringes_are_sub_sample_accurate_and_envelope_independent() {
         // Period 0.37 (not a multiple of dx = 0.01) under a sinc² envelope
         // with d/a = 5, offset by 0.004.
         let period = 0.37;
@@ -102,37 +125,65 @@ mod tests {
                 envelope * (PI * (x - 0.004) / period).cos().powi(2)
             })
             .collect();
-        let dark = dark_fringes(&x, &intensity, 3.0 * period);
+        let dark = dark_fringes(&x, &intensity, 3.0 * period, 0.5 * period);
         assert_eq!(dark.len(), 6);
         // The envelope's slope biases each parabola fit by ≲ dx/50.
         for (m, x0) in dark.iter().enumerate() {
             let exact = 0.004 + (m as f64 - 2.5) * period;
             assert!((x0 - exact).abs() < 2e-4, "{dark:?}");
         }
-        let spacing = fringe_spacing(&x, &intensity, 3.0 * period).unwrap();
+        let spacing = (dark[5] - dark[0]) / 5.0;
         assert!((spacing - period).abs() < 2e-4 * period, "{spacing}");
+    }
+
+    /// Far-field profile with d/a = 2.2, so the envelope zero at λz/a lies
+    /// inside ±3 periods, plus an optional ripple of 1e-3 of the peak.
+    fn far_field_profile(ripple: f64) -> (DoubleSlit, f64, f64, Vec<f64>, Vec<f64>) {
+        let slit = DoubleSlit {
+            width: 50e-6,
+            separation: 110e-6,
+            height: f64::INFINITY,
+        };
+        // Period ≈ 1.8 mm, sampled every 2 µm out to ±8 mm.
+        let (wavelength, z) = (500e-9, 0.4);
+        let peak = crate::analytic::fraunhofer_intensity(&slit, 1.0, wavelength, 0.0, z);
+        let x: Vec<f64> = (-4000..4000).map(|i| i as f64 * 2e-6).collect();
+        let intensity = x
+            .iter()
+            .map(|&x| {
+                crate::analytic::fraunhofer_intensity(&slit, 1.0, wavelength, x, z)
+                    + ripple * peak * (1.0 + (2.0 * PI * x / 20e-6).cos())
+            })
+            .collect();
+        (slit, wavelength, z, x, intensity)
     }
 
     #[test]
     fn envelope_zeros_are_not_counted_as_fringes() {
-        // d/a = 2: the envelope zero at λz/a = 2p lies within ±3p.
-        let slit = DoubleSlit {
-            width: 50e-6,
-            separation: 100e-6,
-            height: f64::INFINITY,
-        };
-        // Period p = 2 mm, sampled every 2 µm out to ±8 mm.
-        let (wavelength, z) = (500e-9, 0.4);
+        let (slit, wavelength, z, x, intensity) = far_field_profile(0.0);
         let period = wavelength * z / slit.separation;
-        let x: Vec<f64> = (-4000..4000).map(|i| i as f64 * 2e-6).collect();
-        let intensity: Vec<f64> = x
-            .iter()
-            .map(|&x| crate::analytic::fraunhofer_intensity(&slit, 1.0, wavelength, x, z))
-            .collect();
-        assert_eq!(dark_fringes(&x, &intensity, 3.0 * period).len(), 8);
+        // Over ±3 periods the envelope zeros at ±2.2 periods are minima too.
+        let all = dark_fringes(&x, &intensity, 3.0 * period, 0.0);
+        assert_eq!(all.len(), 8, "6 fringes and 2 envelope zeros");
         let half_width = fringe_search_half_width(&slit, wavelength, z);
-        assert_eq!(dark_fringes(&x, &intensity, half_width).len(), 4);
-        let spacing = fringe_spacing(&x, &intensity, half_width).unwrap();
+        assert_eq!(
+            dark_fringes(&x, &intensity, half_width, 0.5 * period).len(),
+            4
+        );
+        let spacing = fringe_spacing(&x, &intensity, &slit, wavelength, z).unwrap();
+        assert!(
+            (spacing / period - 1.0).abs() < 1e-3,
+            "{spacing} vs {period}"
+        );
+    }
+
+    #[test]
+    fn ripple_on_dim_regions_is_not_counted_as_fringes() {
+        let (slit, wavelength, z, x, intensity) = far_field_profile(1e-3);
+        let period = wavelength * z / slit.separation;
+        let half_width = fringe_search_half_width(&slit, wavelength, z);
+        assert!(dark_fringes(&x, &intensity, half_width, 0.0).len() > 100);
+        let spacing = fringe_spacing(&x, &intensity, &slit, wavelength, z).unwrap();
         assert!(
             (spacing / period - 1.0).abs() < 1e-3,
             "{spacing} vs {period}"
@@ -141,7 +192,12 @@ mod tests {
 
     #[test]
     fn no_spacing_without_two_fringes() {
+        let slit = DoubleSlit {
+            width: 1.0,
+            separation: 2.0,
+            height: f64::INFINITY,
+        };
         let x = [-1.0, 0.0, 1.0];
-        assert_eq!(fringe_spacing(&x, &[1.0, 0.0, 1.0], 2.0), None);
+        assert_eq!(fringe_spacing(&x, &[1.0, 0.0, 1.0], &slit, 1.0, 1.0), None);
     }
 }

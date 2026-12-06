@@ -21,7 +21,7 @@ way to pull in a crate by accident. Binaries go to `../target/optics/`.
 
 ```sh
 cd optics
-make test       # unit tests (41)
+make test       # unit tests (42)
 make lint       # clippy -D warnings and rustfmt --check
 make run        # default simulation, images written to ./out
 make validate   # convergence studies, printed as Markdown tables (~3 s)

@@ -143,7 +143,7 @@ fn simulate(c: &Config) -> Result<(), String> {
         screen.power() / power_in
     );
     let search = metrics::fringe_search_half_width(&c.slit, lambda, z);
-    let spacing = metrics::fringe_spacing(&x, &asm_row, search);
+    let spacing = metrics::fringe_spacing(&x, &asm_row, &c.slit, lambda, z);
     println!(
         "fringe spacing   λz/d = {:.4} mm, measured {} (dark fringes, |x| ≤ {:.3} mm)",
         lambda * z / d * 1e3,

@@ -176,7 +176,10 @@ The search covers $|x| \le \min(3p,\ \lambda z/a - p/4)$ with $p = \lambda z/d$
 (`metrics::fringe_search_half_width`). The upper bound keeps the zeros of the
 single-slit envelope, which are not interference fringes, out of the count
 when $d/a < 3$. Because $d > a$, the two fringes at $\pm p/2$ are always
-included.
+included. A minimum also counts only if no lower minimum lies within $p/2$.
+This rejects small ripple, for example from the band-limit cut-off, that
+creates extra local minima on dim parts of the pattern, while still allowing
+spacings within ±50 % of $p$ to be measured.
 
 ## 5. Error measure
 
