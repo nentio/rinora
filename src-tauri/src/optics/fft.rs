@@ -33,12 +33,12 @@ pub fn ifft2(data: &mut [Complex], nx: usize, ny: usize) {
 }
 
 /// Sample frequencies of an `n`-point DFT with sample spacing `d`, in DFT order:
-/// `0, 1, …, n/2 − 1, −n/2, …, −1` divided by `n·d`.
+/// `0, 1, …, ⌈n/2⌉ − 1, −⌊n/2⌋, …, −1` divided by `n·d` (`[0]` for `n = 1`).
 pub fn frequencies(n: usize, d: f64) -> Vec<f64> {
     let span = n as f64 * d;
     (0..n)
         .map(|k| {
-            let k = if k < n / 2 { k as f64 } else { k as f64 - n as f64 };
+            let k = if k < n.div_ceil(2) { k as f64 } else { k as f64 - n as f64 };
             k / span
         })
         .collect()
@@ -181,6 +181,7 @@ mod tests {
         assert_eq!(f[1], 1.0 / 16.0);
         assert_eq!(f[n / 2], -1.0);
         assert_eq!(f[n - 1], -1.0 / 16.0);
+        assert_eq!(frequencies(1, 1e-6), [0.0]);
 
         let k = 5;
         let mut x: Vec<_> = (0..n)
