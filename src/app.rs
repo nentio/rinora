@@ -96,9 +96,11 @@ pub fn App() -> impl IntoView {
         }
         running.set(true);
         let request = form.get_untracked().request();
-        submitted.set(Some(request));
         spawn_local(async move {
-            result.set(Some(api::simulate(request).await));
+            // Until the new results arrive, the old ones stay on screen.
+            let response = api::simulate(request).await;
+            submitted.set(Some(request));
+            result.set(Some(response));
             running.set(false);
         });
     };
@@ -171,7 +173,7 @@ pub fn App() -> impl IntoView {
             <section class="results">
                 <Setup request=Signal::derive(move || form.get().request())/>
                 <Show when=move || {
-                    result.with(Option::is_some) && submitted.get() != Some(form.get().request())
+                    response().is_some() && submitted.get() != Some(form.get().request())
                 }>
                     <p class="stale">
                         "The parameters have changed since the last run: the setup above shows \
