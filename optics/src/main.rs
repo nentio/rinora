@@ -5,6 +5,7 @@
 mod analytic;
 mod aperture;
 mod complex;
+mod config;
 mod fft;
 mod field;
 mod propagation;
