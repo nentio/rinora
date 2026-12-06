@@ -66,7 +66,12 @@ fn simulate(c: &Config) -> Result<(), String> {
 
     // 6. Images and profile.
     std::fs::create_dir_all(&c.output_dir).map_err(|e| e.to_string())?;
-    let i_max = intensity.iter().copied().fold(0.0, f64::max);
+    // Guard the grey scale against an all-dark screen.
+    let i_max = intensity
+        .iter()
+        .copied()
+        .fold(0.0, f64::max)
+        .max(f64::MIN_POSITIVE);
     write(
         c,
         "intensity.pgm",

@@ -106,6 +106,9 @@ impl Config {
                 return Err(format!("--{name} must be a power of two, got {n}"));
             }
         }
+        if self.grid.nx < 2 {
+            return Err("--nx must be at least 2".into());
+        }
         if self.slit.separation <= self.slit.width {
             return Err("--slit-separation must exceed --slit-width".into());
         }
@@ -178,6 +181,7 @@ mod tests {
             &["--distance=0"],
             &["--slit-height=nan"],
             &["--nx=1000"],
+            &["--nx=1"],
             &["--slit-separation=40e-6"],
             &["--ny=1"],
             &["--dx=1e-7"],

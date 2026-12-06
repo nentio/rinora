@@ -80,7 +80,9 @@ That holds up to
 $$f_\text{lim} = \frac{1}{\lambda\sqrt{(2\Delta f\,z)^2 + 1}}$$
 
 (Matsushima & Shimobaba, *Opt. Express* 17, 19662, 2009), applied per axis.
-Beyond $f_\text{lim}$, $H$ is set to zero. Geometrically, the kept waves have
+Beyond $f_\text{lim}$, $H$ is set to zero. Because $f_\text{lim} < 1/\lambda$,
+this also drops every evanescent wave, which is harmless for
+$z \gg \lambda$. Geometrically, the kept waves have
 $\tan\theta \le L/(2z)$: they move at most half a window sideways, so
 aliased copies cannot reach the region of interest. The price is that
 steeper light is discarded, and `simulate` reports the power kept. The
