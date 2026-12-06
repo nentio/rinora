@@ -460,8 +460,10 @@ fn number_input(
                 step="any"
                 prop:value=move || form.with(get).to_string()
                 on:change=move |ev| {
-                    if let Ok(v) = event_target_value(&ev).parse::<f64>() {
-                        form.update(|f| set(f, v));
+                    match event_target_value(&ev).parse::<f64>() {
+                        Ok(v) => form.update(|f| set(f, v)),
+                        // Empty or not a number: show the value that will be used again.
+                        Err(_) => form.update(|_| {}),
                     }
                 }
             />
