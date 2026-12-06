@@ -115,13 +115,20 @@ impl Simulation {
                  (±{reach_y:.3e} m along y); enlarge ny·dy."
             ));
         }
-        let critical = grid.width() * p.dx / p.wavelength;
-        if !p.band_limit && p.distance > critical {
-            warnings.push(format!(
-                "z exceeds nx·dx²/λ = {critical:.3e} m, so the transfer function is \
-                 under-sampled and light wraps around the window. Enable the band limit \
-                 or enlarge the window."
-            ));
+        // Without the band limit, H is sampled at the Nyquist rate only for z ≤ n·d²/λ.
+        let mut axes = vec![("x", "nx·dx²/λ", grid.width() * p.dx)];
+        if !grid.is_1d() {
+            axes.push(("y", "ny·dy²/λ", grid.height() * p.dy));
+        }
+        for (axis, formula, extent) in axes {
+            let critical = extent / p.wavelength;
+            if !p.band_limit && p.distance > critical {
+                warnings.push(format!(
+                    "z exceeds {formula} = {critical:.3e} m, so the transfer function is \
+                     under-sampled along {axis} and light wraps around the window. Enable \
+                     the band limit or enlarge the window."
+                ));
+            }
         }
         warnings
     }
@@ -217,6 +224,24 @@ mod tests {
         };
         let warnings = run(&p).unwrap().warnings();
         assert!(warnings.iter().any(|w| w.contains("diffraction lobes")));
+
+        // 2-D, x well sampled, y not: ny·dy²/λ ≈ 0.4 mm < z = 1 mm < nx·dx²/λ.
+        let p = Params {
+            wavelength: 633e-9,
+            slit_width: 8e-6,
+            slit_height: 8e-6,
+            slit_separation: 60e-6,
+            distance: 1e-3,
+            nx: 4096,
+            ny: 1024,
+            dx: 1e-6,
+            dy: 0.5e-6,
+            band_limit: false,
+            ..Params::default()
+        };
+        let warnings = run(&p).unwrap().warnings();
+        assert!(warnings.iter().any(|w| w.contains("under-sampled along y")));
+        assert!(!warnings.iter().any(|w| w.contains("under-sampled along x")));
     }
 
     #[test]
