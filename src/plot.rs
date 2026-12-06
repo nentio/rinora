@@ -63,11 +63,11 @@ pub fn LineChart(
 
     let x_ticks = ticks(x0, x1)
         .into_iter()
-        .map(|x| {
+        .map(|(x, text)| {
             let px = tx(x);
             view! {
                 <line class="grid" x1=px x2=px y1=TOP y2=HEIGHT - BOTTOM/>
-                <text class="tick" x=px y=HEIGHT - BOTTOM + 14.0 text-anchor="middle">{label(x)}</text>
+                <text class="tick" x=px y=HEIGHT - BOTTOM + 14.0 text-anchor="middle">{text}</text>
             }
         })
         .collect_view();
@@ -76,7 +76,7 @@ pub fn LineChart(
             .map(|e| (10f64.powi(e), format!("1e{e}")))
             .collect::<Vec<_>>()
     } else {
-        ticks(y0, y1).into_iter().map(|y| (y, label(y))).collect()
+        ticks(y0, y1)
     }
     .into_iter()
     .map(|(y, text)| {
@@ -120,7 +120,7 @@ fn bounds(values: impl Iterator<Item = f64>) -> (f64, f64) {
 }
 
 /// About five round tick values (multiples of 1, 2 or 5 × 10ⁿ) within `[lo, hi]`.
-fn ticks(lo: f64, hi: f64) -> Vec<f64> {
+fn ticks(lo: f64, hi: f64) -> Vec<(f64, String)> {
     let raw = (hi - lo) / 5.0;
     let magnitude = 10f64.powf(raw.log10().floor());
     let step = [1.0, 2.0, 5.0, 10.0]
@@ -130,17 +130,60 @@ fn ticks(lo: f64, hi: f64) -> Vec<f64> {
         .unwrap_or(10.0 * magnitude);
     let first = (lo / step).ceil() as i64;
     let last = (hi / step).floor() as i64;
-    (first..=last).map(|i| i as f64 * step).collect()
+    (first..=last)
+        .map(|i| {
+            let v = i as f64 * step;
+            (v, label(v, step))
+        })
+        .collect()
 }
 
-/// Compact tick label.
-fn label(v: f64) -> String {
+/// Compact label for a tick at a multiple of `step`, with just enough digits to
+/// tell it from its neighbours.
+fn label(v: f64, step: f64) -> String {
+    // Decimal exponent, robust to log10 landing just below an integer.
+    let exponent = |x: f64| (x.abs().log10() + 1e-9).floor();
     if v == 0.0 {
         "0".into()
     } else if v.abs() >= 1e4 || v.abs() < 1e-3 {
-        format!("{v:.1e}")
+        let digits = (exponent(v) - exponent(step)).max(0.0) as usize;
+        format!("{v:.digits$e}")
     } else {
-        let s = format!("{v:.3}");
-        s.trim_end_matches('0').trim_end_matches('.').to_string()
+        let decimals = (-exponent(step)).max(0.0) as usize;
+        format!("{v:.decimals$}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn labels(lo: f64, hi: f64) -> Vec<String> {
+        ticks(lo, hi).into_iter().map(|(_, text)| text).collect()
+    }
+
+    #[test]
+    fn adjacent_tick_labels_differ() {
+        assert_eq!(
+            labels(0.0, 0.0025),
+            ["0", "5e-4", "0.0010", "0.0015", "0.0020", "0.0025"]
+        );
+        assert_eq!(labels(-2.0, 2.0), ["-2", "-1", "0", "1", "2"]);
+        assert_eq!(
+            labels(1e-5, 6e-5),
+            ["1e-5", "2e-5", "3e-5", "4e-5", "5e-5", "6e-5"]
+        );
+        // Steps of 5e-6 need three significant digits.
+        assert_eq!(labels(0.99e-4, 1.1e-4), ["1.00e-4", "1.05e-4", "1.10e-4"]);
+        for (lo, hi) in [
+            (0.0, 0.0025),
+            (0.001, 0.0013),
+            (2e4, 2.6e4),
+            (0.37, 0.41),
+            (0.99e-4, 1.25e-4),
+        ] {
+            let l = labels(lo, hi);
+            assert!(l.windows(2).all(|w| w[0] != w[1]), "{l:?}");
+        }
     }
 }
