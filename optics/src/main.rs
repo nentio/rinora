@@ -4,6 +4,7 @@
 
 mod complex;
 mod fft;
+mod field;
 
 fn main() {
     println!("rinora optics: Young's double-slit PoC");
