@@ -56,14 +56,15 @@ impl Simulation {
     /// A dark fringe is a sample that is the smallest within half a predicted period
     /// `Λ = λz/d` on either side, so ripples much finer than the fringes (such as
     /// discretisation error) are not mistaken for fringes. Its position is refined by a
-    /// least-squares parabola through the samples within `Λ/8` on either side.
+    /// least-squares cubic through the samples within `Λ/8` on either side.
     pub fn measured_fringe_spacing(&self) -> Option<f64> {
         let p = &self.params;
         let grid = self.screen.grid;
         let profile = self.axis_profile();
         let period = p.fringe_spacing() / grid.dx;
-        let search = (period / 2.0).round().max(1.0) as usize;
-        let fit = (period / 8.0).round().max(1.0) as usize;
+        let fit = (period / 8.0).round().max(2.0);
+        let search = (period / 2.0).round().max(fit) as usize;
+        let fit = fit as usize;
         let half_lobe = 0.5 * p.wavelength * p.distance / p.slit_width;
 
         let minima: Vec<f64> = (search..grid.nx.saturating_sub(search))
@@ -72,7 +73,7 @@ impl Simulation {
                 let window = &profile[j - search..=j + search];
                 window.iter().all(|&v| v >= profile[j]) && window[0] > profile[j]
             })
-            .map(|j| grid.x(j) + parabola_vertex(&profile[j - fit..=j + fit]) * grid.dx)
+            .map(|j| grid.x(j) + cubic_minimum(&profile[j - fit..=j + fit]) * grid.dx)
             .collect();
         match minima.as_slice() {
             [first, .., last] => Some((last - first) / (minima.len() - 1) as f64),
@@ -126,25 +127,42 @@ impl Simulation {
     }
 }
 
-/// Offset, in samples from the centre of `values` (odd length), of the vertex of the
-/// least-squares parabola `y = c₀ + c₁t + c₂t²` through `values` at `t = −q, …, q`.
-fn parabola_vertex(values: &[f64]) -> f64 {
+/// Offset, in samples from the centre of `values` (odd length ≥ 5), of the local minimum
+/// of the least-squares cubic `y = c₀ + c₁t + c₂t² + c₃t³` through `values` at
+/// `t = −q, …, q`; `0` if the cubic has no minimum. The cubic term absorbs the
+/// asymmetry that a sloping envelope adds around a dark fringe, which would bias the
+/// vertex of a parabola.
+fn cubic_minimum(values: &[f64]) -> f64 {
     let q = (values.len() / 2) as f64;
-    let (mut s0, mut s2, mut s4) = (0.0, 0.0, 0.0);
-    let (mut y0, mut y1, mut y2) = (0.0, 0.0, 0.0);
-    for (i, &y) in values.iter().enumerate() {
+    let mut s = [0.0; 7]; // Σ tᵏ
+    let mut y = [0.0; 4]; // Σ tᵏ·v
+    for (i, &v) in values.iter().enumerate() {
         let t = i as f64 - q;
-        s0 += 1.0;
-        s2 += t * t;
-        s4 += t.powi(4);
-        y0 += y;
-        y1 += t * y;
-        y2 += t * t * y;
+        let mut tk = 1.0;
+        for k in 0..7 {
+            s[k] += tk;
+            if k < 4 {
+                y[k] += tk * v;
+            }
+            tk *= t;
+        }
     }
-    // Odd moments of the symmetric abscissae vanish, which decouples c₁ from c₀, c₂.
-    let c1 = y1 / s2;
-    let c2 = (s0 * y2 - s2 * y0) / (s0 * s4 - s2 * s2);
-    if c2 == 0.0 { 0.0 } else { -c1 / (2.0 * c2) }
+    // Odd moments of the symmetric abscissae vanish, so the normal equations split
+    // into one system for (c₀, c₂) and one for (c₁, c₃).
+    let c2 = (s[0] * y[2] - s[2] * y[0]) / (s[0] * s[4] - s[2] * s[2]);
+    let det = s[2] * s[6] - s[4] * s[4];
+    let c1 = (s[6] * y[1] - s[4] * y[3]) / det;
+    let c3 = (s[2] * y[3] - s[4] * y[1]) / det;
+    // The root of c₁ + 2c₂t + 3c₃t² with positive curvature, written so that it stays
+    // accurate as c₃ → 0.
+    let discriminant = c2 * c2 - 3.0 * c1 * c3;
+    let denominator = c2 + discriminant.max(0.0).sqrt();
+    let offset = -c1 / denominator;
+    if discriminant >= 0.0 && denominator > 0.0 && offset.is_finite() {
+        offset
+    } else {
+        0.0
+    }
 }
 
 #[cfg(test)]
@@ -202,9 +220,16 @@ mod tests {
     }
 
     #[test]
-    fn parabola_vertex_is_exact_for_a_parabola() {
-        let values: Vec<f64> = (-3..=3).map(|t| 5.0 - (t as f64 - 0.3).powi(2)).collect();
-        assert!((parabola_vertex(&values) - 0.3).abs() < 1e-12);
+    fn cubic_minimum_is_exact_for_a_cubic() {
+        let values: Vec<f64> = (-4..=4)
+            .map(|t| {
+                let u = t as f64 - 0.3;
+                2.0 + u * u + 0.05 * u.powi(3)
+            })
+            .collect();
+        assert!((cubic_minimum(&values) - 0.3).abs() < 1e-12);
+        assert_eq!(cubic_minimum(&[5.0, 4.0, 3.0, 2.0, 1.0]), 0.0);
+        assert_eq!(cubic_minimum(&[1.0, 2.0, 3.0, 2.0, 1.0]), 0.0);
     }
 
     #[test]
