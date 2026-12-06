@@ -3,6 +3,7 @@
 //! The engine uses only the Rust standard library and knows nothing about the
 //! user interface. All quantities are `f64` in SI units (metres, W/m², …).
 
+pub mod analytic;
 pub mod aperture;
 pub mod complex;
 pub mod fft;
