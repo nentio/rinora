@@ -84,18 +84,26 @@ impl Params {
         if self.slit_separation <= self.slit_width {
             return Err("slit separation must exceed the slit width, or the slits merge".into());
         }
+        // The cells cover [−L/2 − dx/2, L/2 − dx/2] (see `Grid`), so a centred opening
+        // of width w fits only if w/2 ≤ L/2 − dx/2.
         let aperture = self.slit_separation + self.slit_width;
-        if aperture >= self.grid().width() {
+        let room_x = self.grid().width() - self.dx;
+        if aperture > room_x {
             return Err(format!(
-                "the slits (d + a = {aperture:e} m) do not fit in the window nx·dx = {:e} m",
-                self.grid().width()
+                "the slits (d + a = {aperture:e} m) do not fit in the window \
+                 (at most nx·dx − dx = {room_x:e} m)"
             ));
         }
         if self.ny > 1 {
             positive("slit height", self.slit_height)?;
             positive("dy", self.dy)?;
-            if self.slit_height >= self.grid().height() {
-                return Err("the slit height does not fit in the window ny·dy".into());
+            let room_y = self.grid().height() - self.dy;
+            if self.slit_height > room_y {
+                return Err(format!(
+                    "the slit height ({:e} m) does not fit in the window \
+                     (at most ny·dy − dy = {room_y:e} m)",
+                    self.slit_height
+                ));
             }
         }
         Ok(())
@@ -199,6 +207,22 @@ mod tests {
         for p in cases {
             assert!(p.validate().is_err(), "{p:?}");
         }
+        // The slits must fit inside the cells, which end at L/2 − dx/2 on the right.
+        let tight = Params {
+            nx: 256,
+            dx: 1e-6,
+            slit_width: 50e-6,
+            slit_separation: 205.5e-6,
+            ..ok
+        };
+        assert!(tight.validate().is_err());
+        let fits = Params {
+            slit_separation: 204.5e-6,
+            ..tight
+        };
+        assert_eq!(fits.validate(), Ok(()));
+        let open: f64 = fits.slits().transmittance(&fits.grid()).iter().sum();
+        assert!((open * fits.dx - 2.0 * fits.slit_width).abs() < 1e-18);
         // The slit height and dy only matter in 2-D.
         assert_eq!(
             Params {
