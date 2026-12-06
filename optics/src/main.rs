@@ -6,6 +6,7 @@ mod aperture;
 mod complex;
 mod fft;
 mod field;
+mod propagation;
 
 fn main() {
     println!("rinora optics: Young's double-slit PoC");
