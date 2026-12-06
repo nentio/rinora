@@ -80,8 +80,11 @@ grows. On a frequency grid of pitch `1/L` it is sampled at the Nyquist rate only
 
 which is exactly the condition that a plane wave at angle `θ` travels sideways
 less than half the window, `z·tan θ ≤ L/2` (Matsushima & Shimobaba, *Opt. Express*
-17, 19662 (2009)). With the band limit on (the default) components beyond
-`f_limit` are discarded: that light would have left the window, and keeping it
+17, 19662 (2009)). In 2-D the two axes are coupled: a component is kept only if it
+propagates and `z·|fx|/w ≤ Lx/2` and `z·|fy|/w ≤ Ly/2`, with
+`w = √(1/λ² − fx² − fy²)`. This is stricter than applying `f_limit` to each axis
+separately, which would keep oblique components that wrap around. With the band
+limit on (the default), components outside this region are discarded: that light would have left the window, and keeping it
 would make it wrap around. Without the band limit the method is accurate only for
 `z ≲ nx·dx²/λ`.
 

@@ -18,8 +18,12 @@ use std::f64::consts::PI;
 /// Propagates `field` a distance `distance ≥ 0` (m) along `+z`.
 ///
 /// With `band_limit`, plane-wave components that would travel further sideways
-/// than half the window (`z·tan θ > L/2`) are removed before they can wrap
-/// around; see [`band_limit_frequency`].
+/// than half the window along either axis are removed before they can wrap
+/// around: a component is kept only if it propagates and
+/// `z·|fx|/w ≤ Lx/2` and `z·|fy|/w ≤ Ly/2`, with `w = √(1/λ² − fx² − fy²)`.
+/// These are also the conditions for the phase of `H` to be sampled at the
+/// Nyquist rate on the frequency grid. On one axis they reduce to
+/// [`band_limit_frequency`].
 pub fn propagate(field: &Field, distance: f64, band_limit: bool) -> Field {
     let grid = field.grid;
     let mut values = field.values.clone();
@@ -53,22 +57,24 @@ pub fn transfer_function(
     };
     let inv_lambda = 1.0 / wavelength;
     let carrier = Complex::cis(2.0 * PI * inv_lambda * distance);
-    let limit_x = band_limit_frequency(wavelength, distance, grid.width());
-    let limit_y = if grid.is_1d() {
-        f64::INFINITY
-    } else {
-        band_limit_frequency(wavelength, distance, grid.height())
-    };
+    let (half_x, half_y) = (grid.width() / 2.0, grid.height() / 2.0);
 
     let mut h = Vec::with_capacity(grid.len());
     for &fy in &fy {
         for &fx in &fx {
-            if band_limit && (fx.abs() > limit_x || fy.abs() > limit_y) {
-                h.push(Complex::ZERO);
-                continue;
-            }
             let f2 = fx * fx + fy * fy;
             let remainder = inv_lambda * inv_lambda - f2;
+            if band_limit {
+                // Sideways travel z·f/w on each axis must stay within half the window.
+                let w = remainder.max(0.0).sqrt();
+                let inside = remainder > 0.0
+                    && distance * fx.abs() <= half_x * w
+                    && (grid.is_1d() || distance * fy.abs() <= half_y * w);
+                if !inside {
+                    h.push(Complex::ZERO);
+                    continue;
+                }
+            }
             h.push(if remainder >= 0.0 {
                 // e^{ikz} · e^{i2πz(√(1/λ² − f²) − 1/λ)}. The bracket is rewritten as
                 // −f²/(√(1/λ² − f²) + 1/λ) to avoid cancellation for small f.
@@ -81,8 +87,9 @@ pub fn transfer_function(
     h
 }
 
-/// Highest spatial frequency `f` (1/m) whose transfer-function phase is still
-/// sampled at the Nyquist rate on a window of width `window`:
+/// Highest spatial frequency `f` (1/m) along one axis, with the other frequency
+/// zero, whose transfer-function phase is still sampled at the Nyquist rate on a
+/// window of width `window`:
 ///
 /// `f_limit = 1 / (λ·√((2z/L)² + 1))`, i.e. `z·tan θ = L/2`
 ///
@@ -224,5 +231,38 @@ mod tests {
         for (h, fx) in h.iter().zip(fx) {
             assert_eq!(h.abs() == 0.0, fx.abs() > f_limit, "fx = {fx}");
         }
+    }
+
+    #[test]
+    fn two_dimensional_band_limit_couples_the_axes() {
+        // 633 nm light, window 0.1 mm square, z = 0.0667 mm. The component
+        // fx = fy ≈ 0.95/µm lies within each axis's one-dimensional limit but would
+        // travel ~75 µm > 50 µm sideways along each axis.
+        let (wavelength, z, window) = (633e-9, 0.0667e-3, 0.1e-3);
+        let n = 256;
+        let grid = Grid {
+            nx: n,
+            ny: n,
+            dx: window / n as f64,
+            dy: window / n as f64,
+        };
+        let h = transfer_function(&grid, wavelength, z, true);
+        let f = fft::frequencies(n, grid.dx);
+        let limit = band_limit_frequency(wavelength, z, window);
+        let mut removed_inside_axis_limits = false;
+        for (iy, &fy) in f.iter().enumerate() {
+            for (ix, &fx) in f.iter().enumerate() {
+                let w2 = 1.0 / (wavelength * wavelength) - fx * fx - fy * fy;
+                let kept = h[iy * n + ix].abs() > 0.0;
+                if kept {
+                    let w = w2.sqrt();
+                    assert!(z * fx.abs() / w <= window / 2.0 * (1.0 + 1e-12));
+                    assert!(z * fy.abs() / w <= window / 2.0 * (1.0 + 1e-12));
+                } else if fx.abs() <= limit && fy.abs() <= limit {
+                    removed_inside_axis_limits = true;
+                }
+            }
+        }
+        assert!(removed_inside_axis_limits);
     }
 }
