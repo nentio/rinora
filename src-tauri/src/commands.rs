@@ -82,6 +82,7 @@ struct Diagnostics {
     samples_per_slit: f64,
     window_x: f64,
     window_y: f64,
+    /// Time to compute the whole response, references included.
     elapsed_ms: f64,
 }
 
@@ -114,8 +115,8 @@ pub async fn simulate(request: SimulationRequest) -> Result<SimulationResponse, 
 fn respond(params: &Params) -> Result<SimulationResponse, String> {
     let start = Instant::now();
     let sim = run(params)?;
-    let elapsed_ms = start.elapsed().as_secs_f64() * 1e3;
     let grid = sim.screen.grid;
+    let map = map(&sim);
     let profile = profile(&sim);
     let mut warnings = sim.warnings();
     let skipped = |name: &str| {
@@ -130,20 +131,22 @@ fn respond(params: &Params) -> Result<SimulationResponse, String> {
     if grid.is_1d() && profile.exact.is_none() {
         warnings.push(skipped("exact"));
     }
+    let diagnostics = Diagnostics {
+        fringe_spacing: params.fringe_spacing(),
+        measured_fringe_spacing: sim.measured_fringe_spacing(),
+        fresnel_number: params.fresnel_number(),
+        fraunhofer_distance: params.fraunhofer_distance(),
+        power_ratio: sim.power_ratio(),
+        samples_per_slit: params.slit_width / params.dx,
+        window_x: grid.width(),
+        window_y: if grid.is_1d() { 0.0 } else { grid.height() },
+        // Everything above: simulation, display data, references and diagnostics.
+        elapsed_ms: start.elapsed().as_secs_f64() * 1e3,
+    };
     Ok(SimulationResponse {
-        map: map(&sim),
+        map,
         profile,
-        diagnostics: Diagnostics {
-            fringe_spacing: params.fringe_spacing(),
-            measured_fringe_spacing: sim.measured_fringe_spacing(),
-            fresnel_number: params.fresnel_number(),
-            fraunhofer_distance: params.fraunhofer_distance(),
-            power_ratio: sim.power_ratio(),
-            samples_per_slit: params.slit_width / params.dx,
-            window_x: grid.width(),
-            window_y: if grid.is_1d() { 0.0 } else { grid.height() },
-            elapsed_ms,
-        },
+        diagnostics,
         warnings,
     })
 }
