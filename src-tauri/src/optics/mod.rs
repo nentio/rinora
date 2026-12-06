@@ -7,3 +7,4 @@ pub mod complex;
 pub mod fft;
 pub mod field;
 pub mod aperture;
+pub mod propagation;
