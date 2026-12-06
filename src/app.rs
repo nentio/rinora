@@ -2,9 +2,9 @@ use crate::api::{self, Map, Profile, SimulationRequest, SimulationResponse};
 use crate::image::{bmp_data_url, intensity_color, phase_color};
 use crate::plot::{LineChart, Series};
 use crate::setup::Setup;
-use std::f64::consts::PI;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use std::f64::consts::PI;
 
 /// Parameters as edited in the form, in display units.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -197,7 +197,11 @@ pub fn App() -> impl IntoView {
 
 /// Intensity and phase over the whole screen window.
 #[component]
-fn ScreenMaps(map: Map, log_scale: RwSignal<bool>, relative_phase: RwSignal<bool>) -> impl IntoView {
+fn ScreenMaps(
+    map: Map,
+    log_scale: RwSignal<bool>,
+    relative_phase: RwSignal<bool>,
+) -> impl IntoView {
     let peak = map.intensity.iter().copied().fold(0.0f32, f32::max) as f64;
     let scaled = move |i: f64, log: bool| {
         if log {
@@ -215,7 +219,11 @@ fn ScreenMaps(map: Map, log_scale: RwSignal<bool>, relative_phase: RwSignal<bool
         format!("aspect-ratio: {}", width / (map.y_max - map.y_min))
     };
     let extent = if h == 1 {
-        format!("x from {} to {}; uniform along y", length(map.x_min), length(map.x_max))
+        format!(
+            "x from {} to {}; uniform along y",
+            length(map.x_min),
+            length(map.x_max)
+        )
     } else {
         format!(
             "x from {} to {}, y from {} to {}",
@@ -226,14 +234,25 @@ fn ScreenMaps(map: Map, log_scale: RwSignal<bool>, relative_phase: RwSignal<bool
         )
     };
     let intensity_bar = move |log: bool| {
-        let colors: Vec<_> = (0..256).map(|i| intensity_color(i as f64 / 255.0)).collect();
-        let scale = if log { "log₁₀(I/I_max) from −6 to 0" } else { "I/I_max from 0 to 1" };
-        (bmp_data_url(256, 1, &colors), format!("{scale}; I_max = {peak:.3e} W/m²"))
+        let colors: Vec<_> = (0..256)
+            .map(|i| intensity_color(i as f64 / 255.0))
+            .collect();
+        let scale = if log {
+            "log₁₀(I/I_max) from −6 to 0"
+        } else {
+            "I/I_max from 0 to 1"
+        };
+        (
+            bmp_data_url(256, 1, &colors),
+            format!("{scale}; I_max = {peak:.3e} W/m²"),
+        )
     };
     let phase_bar = bmp_data_url(
         256,
         1,
-        &(0..256).map(|i| phase_color(-PI + 2.0 * PI * i as f64 / 255.0)).collect::<Vec<_>>(),
+        &(0..256)
+            .map(|i| phase_color(-PI + 2.0 * PI * i as f64 / 255.0))
+            .collect::<Vec<_>>(),
     );
     let intensity_map = map.intensity.clone();
     let map_for_phase = map.clone();
@@ -289,13 +308,34 @@ fn ScreenMaps(map: Map, log_scale: RwSignal<bool>, relative_phase: RwSignal<bool
 
 /// Intensity and phase along the x axis, with reference solutions.
 #[component]
-fn Profiles(profile: Profile, log_scale: RwSignal<bool>, relative_phase: RwSignal<bool>) -> impl IntoView {
+fn Profiles(
+    profile: Profile,
+    log_scale: RwSignal<bool>,
+    relative_phase: RwSignal<bool>,
+) -> impl IntoView {
     let x_mm: Vec<f64> = profile.x.iter().map(|x| x * 1e3).collect();
-    let points = move |ys: &[f64]| x_mm.iter().copied().zip(ys.iter().copied()).collect::<Vec<_>>();
+    let points = move |ys: &[f64]| {
+        x_mm.iter()
+            .copied()
+            .zip(ys.iter().copied())
+            .collect::<Vec<_>>()
+    };
     let mut intensity = vec![
-        Series { label: "Fraunhofer", class: "fraunhofer", points: points(&profile.fraunhofer) },
-        Series { label: "Fresnel", class: "fresnel", points: points(&profile.fresnel) },
-        Series { label: "Simulated (ASM)", class: "simulated", points: points(&profile.intensity) },
+        Series {
+            label: "Fraunhofer",
+            class: "fraunhofer",
+            points: points(&profile.fraunhofer),
+        },
+        Series {
+            label: "Fresnel",
+            class: "fresnel",
+            points: points(&profile.fresnel),
+        },
+        Series {
+            label: "Simulated (ASM)",
+            class: "simulated",
+            points: points(&profile.intensity),
+        },
     ];
     if let Some(exact) = &profile.exact {
         intensity.push(Series {
@@ -304,7 +344,11 @@ fn Profiles(profile: Profile, log_scale: RwSignal<bool>, relative_phase: RwSigna
             points: points(exact),
         });
     }
-    let phase = Series { label: "arg U", class: "simulated", points: points(&profile.phase) };
+    let phase = Series {
+        label: "arg U",
+        class: "simulated",
+        points: points(&profile.phase),
+    };
     let relative = Series {
         label: "arg(U·e^{−ikr})",
         class: "simulated",
@@ -341,20 +385,39 @@ fn Profiles(profile: Profile, log_scale: RwSignal<bool>, relative_phase: RwSigna
 fn Summary(response: SimulationResponse) -> impl IntoView {
     let d = response.diagnostics;
     let measured = d.measured_fringe_spacing.map_or("–".into(), |m| {
-        format!("{} ({:+.2e} relative)", length(m), m / d.fringe_spacing - 1.0)
+        format!(
+            "{} ({:+.2e} relative)",
+            length(m),
+            m / d.fringe_spacing - 1.0
+        )
     });
     let rows = [
         ("Fringe spacing λz/d", length(d.fringe_spacing)),
         ("Measured (dark fringes)", measured),
-        ("Fresnel number (d + a)²/λz", format!("{:.3}", d.fresnel_number)),
-        ("Far-field distance (d + a)²/λ", length(d.fraunhofer_distance)),
-        ("Samples per slit a/dx", format!("{:.1}", d.samples_per_slit)),
-        ("Window", if d.window_y > 0.0 {
-            format!("{} × {}", length(d.window_x), length(d.window_y))
-        } else {
-            length(d.window_x)
-        }),
-        ("Power on screen / through slits", format!("{:.4}", d.power_ratio)),
+        (
+            "Fresnel number (d + a)²/λz",
+            format!("{:.3}", d.fresnel_number),
+        ),
+        (
+            "Far-field distance (d + a)²/λ",
+            length(d.fraunhofer_distance),
+        ),
+        (
+            "Samples per slit a/dx",
+            format!("{:.1}", d.samples_per_slit),
+        ),
+        (
+            "Window",
+            if d.window_y > 0.0 {
+                format!("{} × {}", length(d.window_x), length(d.window_y))
+            } else {
+                length(d.window_x)
+            },
+        ),
+        (
+            "Power on screen / through slits",
+            format!("{:.4}", d.power_ratio),
+        ),
         ("Computation time", format!("{:.0} ms", d.elapsed_ms)),
     ];
     view! {

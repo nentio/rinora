@@ -39,7 +39,11 @@ pub fn LineChart(
         (None, false) => (0.0, if y_max > 0.0 { y_max * 1.05 } else { 1.0 }),
     };
     let ty = move |y: f64| {
-        let v = if log_y { y.max(1e-300).log10().max(y0) } else { y };
+        let v = if log_y {
+            y.max(1e-300).log10().max(y0)
+        } else {
+            y
+        };
         TOP + (HEIGHT - TOP - BOTTOM) * (1.0 - (v - y0) / (y1 - y0))
     };
     let tx = move |x: f64| LEFT + (WIDTH - LEFT - RIGHT) * (x - x0) / (x1 - x0);
@@ -68,7 +72,9 @@ pub fn LineChart(
         })
         .collect_view();
     let y_ticks = if log_y {
-        (y0 as i32..=y1 as i32).map(|e| (10f64.powi(e), format!("1e{e}"))).collect::<Vec<_>>()
+        (y0 as i32..=y1 as i32)
+            .map(|e| (10f64.powi(e), format!("1e{e}")))
+            .collect::<Vec<_>>()
     } else {
         ticks(y0, y1).into_iter().map(|y| (y, label(y))).collect()
     }

@@ -52,7 +52,9 @@ fn diagram(r: SimulationRequest) -> impl IntoView {
     ];
     let plate = edges
         .iter()
-        .map(|&(y0, y1)| view! { <rect class="plate" x=PLATE - 4.0 y=y0 width="8" height=y1 - y0/> })
+        .map(
+            |&(y0, y1)| view! { <rect class="plate" x=PLATE - 4.0 y=y0 width="8" height=y1 - y0/> },
+        )
         .collect_view();
     // Screen with schematic fringes.
     let fringes = (-4..=4)
@@ -64,7 +66,11 @@ fn diagram(r: SimulationRequest) -> impl IntoView {
         .collect_view();
     let lambda_nm = r.wavelength * 1e9;
     let fringe = r.wavelength * r.distance / r.slit_separation;
-    let height = if r.ny > 1 { format!("h = {}", length(r.slit_height)) } else { "infinitely long (1-D)".into() };
+    let height = if r.ny > 1 {
+        format!("h = {}", length(r.slit_height))
+    } else {
+        "infinitely long (1-D)".into()
+    };
 
     view! {
         <svg class="setup" viewBox="0 0 640 210">

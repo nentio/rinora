@@ -5,7 +5,11 @@ use std::f64::consts::PI;
 /// Encodes a `width × height` image as a 24-bit BMP data URL. `rows` lists the
 /// pixels row by row, starting with the bottom row.
 pub fn bmp_data_url(width: usize, height: usize, rows: &[[u8; 3]]) -> String {
-    assert_eq!(rows.len(), width * height, "pixel count does not match size");
+    assert_eq!(
+        rows.len(),
+        width * height,
+        "pixel count does not match size"
+    );
     let stride = (3 * width).div_ceil(4) * 4;
     let image_size = stride * height;
     let mut bytes = Vec::with_capacity(54 + image_size);
@@ -34,7 +38,10 @@ fn base64(bytes: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
-        let n = chunk.iter().enumerate().fold(0u32, |n, (i, &b)| n | (b as u32) << (16 - 8 * i));
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, &b)| n | (b as u32) << (16 - 8 * i));
         for i in 0..4 {
             out.push(if i <= chunk.len() {
                 ALPHABET[(n >> (18 - 6 * i) & 63) as usize] as char
