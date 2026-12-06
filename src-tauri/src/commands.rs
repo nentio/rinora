@@ -13,6 +13,9 @@ const MAP_COLUMNS: usize = 512;
 const MAP_ROWS: usize = 256;
 /// Largest number of points in the axis profile.
 const PROFILE_POINTS: usize = 2048;
+/// The profile spans this multiple of the diffraction pattern's half-width (within
+/// the window), so a large window does not dilute the fringes when reduced.
+const PROFILE_SPAN: f64 = 1.5;
 
 /// Simulation parameters as sent by the UI, in SI units (see [`Params`]).
 #[derive(Debug, Deserialize)]
@@ -56,7 +59,8 @@ struct Map {
     relative_phase: Vec<f32>,
 }
 
-/// Screen quantities along `y = 0`, with reference solutions at the same points.
+/// Screen quantities along `y = 0` over the diffraction pattern (see
+/// [`PROFILE_SPAN`]), with reference solutions at the same points.
 #[derive(Debug, Serialize)]
 struct Profile {
     x: Vec<f64>,
@@ -199,8 +203,12 @@ fn profile(sim: &Simulation) -> Profile {
     let p = &sim.params;
     let grid = sim.screen.grid;
     let row = grid.axis_row() * grid.nx;
-    let stride = grid.nx.div_ceil(PROFILE_POINTS);
-    let columns: Vec<usize> = (0..grid.nx).step_by(stride).collect();
+    let (half_x, _) = p.pattern_half_width();
+    let reach = (PROFILE_SPAN * half_x / grid.dx).floor() as usize;
+    let first = (grid.nx / 2).saturating_sub(reach);
+    let last = (grid.nx / 2 + reach).min(grid.nx - 1);
+    let stride = (last - first + 1).div_ceil(PROFILE_POINTS);
+    let columns: Vec<usize> = (first..=last).step_by(stride).collect();
     let x: Vec<f64> = columns.iter().map(|&j| grid.x(j)).collect();
     let u: Vec<Complex> = columns
         .iter()
@@ -248,9 +256,25 @@ mod tests {
         let response = respond(&params).unwrap();
         assert_eq!((response.map.columns, response.map.rows), (512, 256));
         assert_eq!(response.map.intensity.len(), 512 * 256);
-        assert_eq!(response.profile.x.len(), 2048);
+        // The profile covers 1.5× the pattern half-width, (0.15 + 1.27) mm here.
+        let x = &response.profile.x;
+        assert!(x.len() <= 2048);
+        assert!((x[x.len() - 1] - 1.5 * params.pattern_half_width().0).abs() < 4e-6);
         assert!(response.profile.exact.is_none());
         assert!((response.map.x_max - response.map.x_min - 4096.0 * 4e-6).abs() < 1e-12);
+    }
+
+    #[test]
+    fn profile_resolves_fringes_in_a_huge_window() {
+        // A 4.2 m window: reducing the whole window to 2048 points would sample
+        // every 2 mm, coarser than the 1.27 mm fringes.
+        let params = Params {
+            nx: 1 << 20,
+            dx: 4e-6,
+            ..Params::default()
+        };
+        let x = respond(&params).unwrap().profile.x;
+        assert!(x[1] - x[0] <= params.fringe_spacing() / 4.0);
     }
 
     #[test]
