@@ -112,13 +112,16 @@ impl Config {
         if self.slit.separation <= self.slit.width {
             return Err("--slit-separation must exceed --slit-width".into());
         }
-        if self.slit.separation + self.slit.width >= self.grid.width() {
+        // Pixels cover [−L/2 − dx/2, L/2 − dx/2] (the grid is centred on
+        // sample N/2), so an aperture of extent w fits when w ≤ L − dx.
+        let dx = self.grid.dx;
+        if self.slit.separation + self.slit.width > self.grid.width() - dx {
             return Err("the slits do not fit in the window nx·dx".into());
         }
         if self.grid.ny == 1 && self.slit.height.is_finite() {
             return Err("ny = 1 models infinitely long slits: set --slit-height=inf".into());
         }
-        if self.slit.height.is_finite() && self.slit.height >= self.grid.height() {
+        if self.slit.height.is_finite() && self.slit.height > self.grid.height() - dx {
             return Err("the slit height does not fit in the window ny·dx".into());
         }
         Ok(())
@@ -186,6 +189,13 @@ mod tests {
             &["--ny=1"],
             &["--dx=1e-7"],
             &["--slit-height=1"],
+            // The right slit ends at x = 255 µm, the last pixel at 254 µm.
+            &[
+                "--nx=128",
+                "--ny=1",
+                "--slit-height=inf",
+                "--slit-separation=460e-6",
+            ],
         ] {
             assert!(Config::from_args(args(bad)).is_err(), "{bad:?}");
         }
