@@ -43,9 +43,9 @@ impl Default for Params {
             slit_separation: 250e-6,
             slit_height: 500e-6,
             distance: 0.5,
-            nx: 16384,
+            nx: 32768,
             ny: 1,
-            dx: 2e-6,
+            dx: 1e-6,
             dy: 4e-6,
             band_limit: true,
         }
