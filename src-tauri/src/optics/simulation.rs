@@ -3,6 +3,7 @@
 use super::field::Field;
 use super::params::Params;
 use super::propagation::propagate;
+use std::collections::VecDeque;
 
 /// Result of one run.
 #[derive(Clone, Debug)]
@@ -66,13 +67,11 @@ impl Simulation {
         let search = (period / 2.0).round().max(fit) as usize;
         let fit = fit as usize;
         let half_lobe = 0.5 * p.wavelength * p.distance / p.slit_width;
+        let window_minimum = sliding_minimum(&profile, search);
 
         let minima: Vec<f64> = (search..grid.nx.saturating_sub(search))
             .filter(|&j| grid.x(j).abs() < half_lobe)
-            .filter(|&j| {
-                let window = &profile[j - search..=j + search];
-                window.iter().all(|&v| v >= profile[j]) && window[0] > profile[j]
-            })
+            .filter(|&j| profile[j] == window_minimum[j] && profile[j - search] > profile[j])
             .map(|j| grid.x(j) + cubic_minimum(&profile[j - fit..=j + fit]) * grid.dx)
             .collect();
         match minima.as_slice() {
@@ -132,6 +131,29 @@ impl Simulation {
         }
         warnings
     }
+}
+
+/// `minimum[j]` is the smallest of `values[j − half ..= j + half]` for every `j` whose
+/// window fits inside `values`, and `+∞` elsewhere. One pass with a monotonic deque,
+/// so the cost does not grow with the window.
+fn sliding_minimum(values: &[f64], half: usize) -> Vec<f64> {
+    let width = 2 * half + 1;
+    let mut minimum = vec![f64::INFINITY; values.len()];
+    // Indices of the current window whose values increase from front to back.
+    let mut candidates = VecDeque::new();
+    for (i, &v) in values.iter().enumerate() {
+        while candidates.back().is_some_and(|&b| values[b] >= v) {
+            candidates.pop_back();
+        }
+        candidates.push_back(i);
+        if candidates[0] + width <= i {
+            candidates.pop_front();
+        }
+        if i + 1 >= width {
+            minimum[i - half] = values[candidates[0]];
+        }
+    }
+    minimum
 }
 
 /// Offset, in samples from the centre of `values` (odd length ≥ 5), of the local minimum
@@ -242,6 +264,25 @@ mod tests {
         let warnings = run(&p).unwrap().warnings();
         assert!(warnings.iter().any(|w| w.contains("under-sampled along y")));
         assert!(!warnings.iter().any(|w| w.contains("under-sampled along x")));
+    }
+
+    #[test]
+    fn sliding_minimum_matches_brute_force() {
+        let values: Vec<f64> = (0..200).map(|i| ((i * 37 % 101) as f64).sin()).collect();
+        for half in [0, 1, 5, 40, 99, 100] {
+            let fast = sliding_minimum(&values, half);
+            for (j, &m) in fast.iter().enumerate() {
+                let expected = if j >= half && j + half < values.len() {
+                    values[j - half..=j + half]
+                        .iter()
+                        .copied()
+                        .fold(f64::INFINITY, f64::min)
+                } else {
+                    f64::INFINITY
+                };
+                assert_eq!(m, expected, "half = {half}, j = {j}");
+            }
+        }
     }
 
     #[test]
