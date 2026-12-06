@@ -490,7 +490,7 @@ fn size_select(
                 {options
                     .iter()
                     .map(|&n| view! {
-                        <option value=n.to_string() selected=move || form.with(get) == n>{n}</option>
+                        <option value=n.to_string() prop:selected=move || form.with(get) == n>{n}</option>
                     })
                     .collect_view()}
             </select>
