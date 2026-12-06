@@ -2,7 +2,7 @@
 
 Validation works at two levels:
 
-1. **Unit tests** (`make test`, 40 tests, under 1 s) check each building
+1. **Unit tests** (`make test`, 41 tests, under 1 s) check each building
    block against an independent result.
 2. **Studies** (`make validate`, about 3 s) check the complete simulation
    against the exact Rayleigh–Sommerfeld solution and the analytical Fresnel
@@ -24,7 +24,7 @@ below are reproducible with the commands shown: the code is deterministic.
 | | Hankel expansion of `H₁⁽¹⁾` | quadrature of Bessel integral representations (1e-13) |
 | | Rayleigh–Sommerfeld vs Fresnel at angles ≤ 3 mrad | each other (1e-5); the gap shrinks as `z⁻³`, as the paraxial error predicts |
 | | Fresnel → Fraunhofer at `z = 2000 (d+a)²/λ`; envelope zero, dark fringes, peak `4a²/(λz)` | each other, closed forms |
-| `metrics` | dark-fringe spacing under a sinc² envelope at a period that is not a multiple of `dx` | exact period, to 2e-4 relative |
+| `metrics` | dark-fringe spacing under a sinc² envelope at a period that is not a multiple of `dx`; envelope zeros excluded for `d/a = 2` | exact period, to 2e-4 and 1e-3 relative |
 | `validation` | second-order convergence to the exact solution; far-field Fraunhofer and `λz/d`; 2-D model with y-uniform slits equals the 1-D model | the studies below, in reduced form |
 | `config`, `output` | parsing and rejection of invalid parameters; PGM bytes and orientation; SVG structure | hand values |
 

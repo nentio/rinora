@@ -190,7 +190,8 @@ fn regime_study(slit: &DoubleSlit, lambda: f64) {
 
         let x: Vec<f64> = (0..nx).map(|i| out.grid.x(i)).collect();
         let predicted = lambda * z / slit.separation;
-        let spacing = metrics::fringe_spacing(&x, &out.intensity(), 3.0 * predicted);
+        let search = metrics::fringe_search_half_width(slit, lambda, z);
+        let spacing = metrics::fringe_spacing(&x, &out.intensity(), search);
         println!(
             "| {m} | {z:.4} | {vs_exact:.2e} | {:.2e} | {:.2e} | {} |",
             relative_l2(&asm, &fresnel),
@@ -288,7 +289,8 @@ mod tests {
 
         let x: Vec<f64> = (0..nx).map(|i| out.grid.x(i)).collect();
         let predicted = LAMBDA * z / SLIT.separation;
-        let spacing = metrics::fringe_spacing(&x, &out.intensity(), 3.0 * predicted).unwrap();
+        let search = metrics::fringe_search_half_width(&SLIT, LAMBDA, z);
+        let spacing = metrics::fringe_spacing(&x, &out.intensity(), search).unwrap();
         assert!(
             (spacing / predicted - 1.0).abs() < 1e-3,
             "{spacing} vs {predicted}"

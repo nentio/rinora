@@ -10,6 +10,15 @@ pub fn central_half_width(slit: &DoubleSlit, wavelength: f64, z: f64) -> f64 {
     (slit.separation + slit.width) / 2.0 + 2.0 * wavelength * z / slit.width
 }
 
+/// Half-width of the region searched for dark fringes: three fringe periods
+/// `p = λz/d`, but kept `p/4` inside the first zero of the single-slit
+/// envelope at `λz/a`, which is not an interference fringe. As `d > a`, the
+/// two fringes at `±p/2` are always included.
+pub fn fringe_search_half_width(slit: &DoubleSlit, wavelength: f64, z: f64) -> f64 {
+    let period = wavelength * z / slit.separation;
+    (3.0 * period).min(wavelength * z / slit.width - 0.25 * period)
+}
+
 /// Relative L2 error `‖a − b‖₂ / ‖b‖₂` of real samples (`b` is the reference).
 pub fn relative_l2(a: &[f64], b: &[f64]) -> f64 {
     assert_eq!(a.len(), b.len());
@@ -102,6 +111,32 @@ mod tests {
         }
         let spacing = fringe_spacing(&x, &intensity, 3.0 * period).unwrap();
         assert!((spacing - period).abs() < 2e-4 * period, "{spacing}");
+    }
+
+    #[test]
+    fn envelope_zeros_are_not_counted_as_fringes() {
+        // d/a = 2: the envelope zero at λz/a = 2p lies within ±3p.
+        let slit = DoubleSlit {
+            width: 50e-6,
+            separation: 100e-6,
+            height: f64::INFINITY,
+        };
+        // Period p = 2 mm, sampled every 2 µm out to ±8 mm.
+        let (wavelength, z) = (500e-9, 0.4);
+        let period = wavelength * z / slit.separation;
+        let x: Vec<f64> = (-4000..4000).map(|i| i as f64 * 2e-6).collect();
+        let intensity: Vec<f64> = x
+            .iter()
+            .map(|&x| crate::analytic::fraunhofer_intensity(&slit, 1.0, wavelength, x, z))
+            .collect();
+        assert_eq!(dark_fringes(&x, &intensity, 3.0 * period).len(), 8);
+        let half_width = fringe_search_half_width(&slit, wavelength, z);
+        assert_eq!(dark_fringes(&x, &intensity, half_width).len(), 4);
+        let spacing = fringe_spacing(&x, &intensity, half_width).unwrap();
+        assert!(
+            (spacing / period - 1.0).abs() < 1e-3,
+            "{spacing} vs {period}"
+        );
     }
 
     #[test]

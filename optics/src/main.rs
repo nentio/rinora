@@ -142,11 +142,13 @@ fn simulate(c: &Config) -> Result<(), String> {
         "power            screen / aperture = {:.6}",
         screen.power() / power_in
     );
-    let spacing = metrics::fringe_spacing(&x, &asm_row, 3.0 * lambda * z / d);
+    let search = metrics::fringe_search_half_width(&c.slit, lambda, z);
+    let spacing = metrics::fringe_spacing(&x, &asm_row, search);
     println!(
-        "fringe spacing   λz/d = {:.4} mm, measured {} (dark fringes, |x| ≤ 3λz/d)",
+        "fringe spacing   λz/d = {:.4} mm, measured {} (dark fringes, |x| ≤ {:.3} mm)",
         lambda * z / d * 1e3,
-        spacing.map_or("n/a".into(), |s| format!("{:.4} mm", s * 1e3))
+        spacing.map_or("n/a".into(), |s| format!("{:.4} mm", s * 1e3)),
+        search * 1e3
     );
     let roi = metrics::central_half_width(&c.slit, lambda, z);
     let central: Vec<usize> = (0..g.nx).filter(|&i| x[i].abs() <= roi).collect();

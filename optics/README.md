@@ -21,7 +21,7 @@ way to pull in a crate by accident. Binaries go to `../target/optics/`.
 
 ```sh
 cd optics
-make test       # unit tests (40)
+make test       # unit tests (41)
 make lint       # clippy -D warnings and rustfmt --check
 make run        # default simulation, images written to ./out
 make validate   # convergence studies, printed as Markdown tables (~3 s)
@@ -65,7 +65,7 @@ slit sampling    a/dx = 12.5
 Fresnel number   (d + a)²/(λz) = 1.422  (Fraunhofer regime needs ≪ 1)
 band limit       f_lim = 6.467e4 1/m (52% of Nyquist 1.250e5 1/m)
 power            screen / aperture = 0.981703
-fringe spacing   λz/d = 0.2531 mm, measured 0.2533 mm (dark fringes, |x| ≤ 3λz/d)
+fringe spacing   λz/d = 0.2531 mm, measured 0.2533 mm (dark fringes, |x| ≤ 0.759 mm)
 vs Fresnel       relative L2 intensity error 3.673e-3 at y = 0, |x| ≤ 2.681 mm
                  relative L2 intensity error 4.613e-3 over the whole window
 ```

@@ -172,6 +172,12 @@ move them. The envelope does pull the bright fringes towards the axis: by
 about 3 % of a period at $m = \pm 2$ for $d/a = 5$. So bright-fringe spacing
 would be biased even in an exact far field.
 
+The search covers $|x| \le \min(3p,\ \lambda z/a - p/4)$ with $p = \lambda z/d$
+(`metrics::fringe_search_half_width`). The upper bound keeps the zeros of the
+single-slit envelope, which are not interference fringes, out of the count
+when $d/a < 3$. Because $d > a$, the two fringes at $\pm p/2$ are always
+included.
+
 ## 5. Error measure
 
 Comparisons use the relative L2 error
