@@ -11,6 +11,7 @@ mod field;
 mod metrics;
 mod output;
 mod propagation;
+mod validation;
 
 use config::Config;
 use field::Field;
@@ -19,12 +20,17 @@ use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage: optics simulate [--name=value ...]   run one simulation, write images
+       optics validate                       run the convergence studies
        optics --help";
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let result = match args.next().as_deref() {
         Some("simulate") => Config::from_args(args).and_then(|c| simulate(&c)),
+        Some("validate") => {
+            validation::run();
+            Ok(())
+        }
         Some("-h" | "--help") | None => {
             println!("{USAGE}\n\n{}", config::USAGE);
             Ok(())
