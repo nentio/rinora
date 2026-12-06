@@ -45,12 +45,15 @@ pub fn relative_l2_complex(a: &[Complex], b: &[Complex]) -> f64 {
 /// extra local minima on dim, slowly varying parts of the pattern.
 pub fn dark_fringes(x: &[f64], intensity: &[f64], x_max: f64, min_separation: f64) -> Vec<f64> {
     assert_eq!(x.len(), intensity.len());
+    if x.len() < 3 {
+        return Vec::new();
+    }
     let inside = |i: usize| x[i].abs() <= x_max;
     let peak = (0..x.len())
         .filter(|&i| inside(i))
         .map(|i| intensity[i])
         .fold(0.0, f64::max);
-    let candidates: Vec<usize> = (1..x.len().saturating_sub(1))
+    let candidates: Vec<usize> = (1..x.len() - 1)
         .filter(|&i| {
             let (l, c, r) = (intensity[i - 1], intensity[i], intensity[i + 1]);
             inside(i) && c < 0.25 * peak && c < l && c <= r
@@ -199,5 +202,7 @@ mod tests {
         };
         let x = [-1.0, 0.0, 1.0];
         assert_eq!(fringe_spacing(&x, &[1.0, 0.0, 1.0], &slit, 1.0, 1.0), None);
+        assert_eq!(fringe_spacing(&[0.0], &[1.0], &slit, 1.0, 1.0), None);
+        assert_eq!(fringe_spacing(&[], &[], &slit, 1.0, 1.0), None);
     }
 }
