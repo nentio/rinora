@@ -111,16 +111,16 @@ Each module is one stage of the pipeline, and each carries its own tests.
 - **Periodic window.** The DFT makes the window periodic. Nothing is
   zero-padded implicitly: the window `nx·dx` must contain the diffracted
   light, and the band limit discards waves that would move more than half a
-  window sideways (`tan θ > L/(2z)` on axis). The
-  summary reports the fraction of power kept. With the default 8.2 mm window,
+  window sideways (`tan θ > L/(2z)` on axis). The summary reports the
+  fraction of power kept. With the default 8.2 mm window,
   1.8 % of the power is discarded and the intensity error is about 0.4 %.
 - **Resolution and window are coupled.** Finer sampling represents wider
   angles, and at fixed `z` those need a wider window before the band limit
   stops cutting them (see validation study 2).
 - **Exact reference only for infinitely long slits.** The 2-D path with
   finite slits is checked against the paraxial Fresnel solution, which is
-  itself accurate to only about 1e-4 to 4e-3, and against the exact 1-D model
-  through a reduction test.
+  itself accurate to only about 2.5e-4 in intensity, and against the exact
+  1-D model through a reduction test.
 - **Phase in dark regions** is dominated by rounding where `|U| ≈ 0`, and it
   is shown as is.
 - **Performance is not a goal.** The code is single-threaded with a textbook

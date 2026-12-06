@@ -22,7 +22,7 @@ below are reproducible with the commands shown: the code is deterministic.
 | `propagation` | `z = 0` is the identity; a plane wave on a DFT frequency gains exactly `e^{ik_z z}`; evanescent decay; power conserved when no wave is evanescent; `H(z₁)H(z₂) = H(z₁+z₂)`; band limit equals `tan θ = L/(2z)` on axis, bounds the sideways shift off axis and drops evanescent corners | closed forms, to 1e-12 |
 | `analytic` | Fresnel integrals on both evaluation branches | A&S tables (10 digits), independent Gauss–Legendre quadrature (1e-12) |
 | | Hankel expansion of `H₁⁽¹⁾` | quadrature of Bessel integral representations (1e-13) |
-| | Rayleigh–Sommerfeld vs Fresnel at angles ≤ 3 mrad | each other (1e-5); the gap shrinks as `z⁻³`, as the paraxial error predicts |
+| | Rayleigh–Sommerfeld vs Fresnel at angles ≤ 3 mrad | each other (1e-5); the gap falls from 1.4e-3 to 4e-7 between z = 0.05 m and 1 m, at first roughly as `z⁻³` (paraxial phase error) |
 | | Fresnel → Fraunhofer at `z = 2000 (d+a)²/λ`; envelope zero, dark fringes, peak `4a²/(λz)` | each other, closed forms |
 | `metrics` | dark-fringe spacing under a sinc² envelope at a period that is not a multiple of `dx`; envelope zeros and band-limit-like ripple excluded for `d/a = 2.2` | exact period, to 2e-4 and 1e-3 relative |
 | `validation` | second-order convergence to the exact solution; far-field Fraunhofer and `λz/d`; 2-D model with y-uniform slits equals the 1-D model | the studies below, in reduced form |
@@ -51,8 +51,10 @@ $\Delta x$ halved at each step.
 | 0.125 | 400.0 | 1.17e-5 | 1.92 | 6.47e-6 | 1.91 |
 
 The ASM converges to the exact solution at **second order**, as expected from
-area-weighted aperture sampling (theory §3). The error reaches 1e-5 with no
-sign of a floor. On coarse grids the intensity error is not yet in the
+area-weighted aperture sampling (theory §3). The error reaches 1.2e-5. At the
+finest step the order dips to 1.92: 1.17e-5 instead of the 1.10e-5 that
+second order predicts. Doubling the window to 262 mm gives 1.20e-5, so this
+is not a window effect; it may be the start of a floor near 1e-5. On coarse grids the intensity error is not yet in the
 asymptotic regime, because errors partly cancel when $|U|^2$ is formed, so
 its observed order is erratic there. About 25 samples per slit width give
 0.3 % in the field.
@@ -76,9 +78,11 @@ envelope's full width $2\lambda z/a$.
   window is wider than about 13 envelope widths, the error reaches the
   resolution floor for $\Delta x = 1$ µm (3.86e-4, the same as in §2.1).
 - Without the band limit, an under-sampled transfer function aliases and
-  makes errors **28 times larger** for the smallest window. Once
-  $L \ge 65$ mm the sampling condition holds everywhere, the band limit
-  removes nothing, and the two columns agree.
+  makes errors **28 times larger** for the smallest window. From
+  $L = 65.5$ mm onwards the band limit ($4.9\times10^5$ 1/m) almost reaches
+  the Nyquist frequency ($5\times10^5$ 1/m). What it still removes is
+  invisible at six digits, and the two columns agree. At 131 mm it removes
+  nothing.
 - Resolution and window are coupled. Finer $\Delta x$ represents steeper
   waves, and at a fixed window the band limit has to cut them. For example,
   at $\Delta x = 0.25$ µm a 65.5 mm window still limits the field error to
@@ -86,8 +90,10 @@ envelope's full width $2\lambda z/a$.
 
 ### 2.3 From the near field to the far field
 
-$\Delta x = 1$ µm. The window is chosen per row to be at least 16 envelope
-widths (up to $2^{21}$ samples). Distances are given in units of the
+$\Delta x = 1$ µm. The window is chosen per row to be at least $16\lambda z/a$,
+that is 8 envelope widths $2\lambda z/a$ (up to $2^{21}$ samples). That is
+fewer than the 13 widths §2.2 needs at $z = 0.1$ m, but the "vs exact"
+column stays at the resolution floor, so it is enough here. Distances are given in units of the
 Fraunhofer distance $(d+a)^2/\lambda = 0.1422$ m.
 
 | zλ/(d+a)² | z (m) | ASM vs exact | ASM vs Fresnel | ASM vs Fraunhofer | measured / (λz/d) − 1 |
@@ -102,7 +108,12 @@ Fraunhofer distance $(d+a)^2/\lambda = 0.1422$ m.
   $\Delta x = 1$ µm resolution error, so the method is equally accurate in
   the near and far field.
 - **Fresnel:** it agrees everywhere to within the ASM error plus its own
-  paraxial error, which is $O(\theta^2) \approx 10^{-4}$ in intensity.
+  paraxial error. Computed directly against the exact solution, that error
+  is $O(\theta^2) \approx 2.5\times10^{-4}$ in intensity at every distance.
+  The paraxial phase error $kz\theta^4/8$ does not show in intensity but
+  dominates the field. Because the comparison region keeps the same angles
+  ($\approx 2\lambda/a$) as $z$ grows, the Fresnel field error grows from
+  3.4e-3 to 0.29 across this table.
 - **Fraunhofer:** it fails in the near field (25 % error) and converges as
   $z$ grows. The error falls by a factor of 14 for every factor of 4 in $z$,
   so it scales as $\big((d+a)^2/(\lambda z)\big)^{1.9}$. The exponent is
