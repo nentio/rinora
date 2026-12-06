@@ -163,38 +163,48 @@ fn regime_study(slit: &DoubleSlit, lambda: f64) {
         z_fraunhofer
     );
     println!(
-        "| zλ/(d+a)² | z (m) | ASM vs exact | ASM vs Fresnel | ASM vs Fraunhofer | measured / (λz/d) − 1 |"
+        "| zλ/(d+a)² | z (m) | L (mm) | L/(2z·λ/a) | ASM vs exact | ASM vs Fresnel | ASM vs Fraunhofer | Fresnel vs exact, field / intensity | measured / (λz/d) − 1 |"
     );
-    println!("|---:|---:|---:|---:|---:|---:|");
+    println!("|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
     for m in [0.25, 1.0, 4.0, 16.0, 64.0] {
         let z = m * z_fraunhofer;
-        // Keep the window ≥ 16 envelope widths so the band limit and the
-        // periodic wrap-around stay negligible.
+        // At least 16λz/a (8 envelope widths) and 131 072 samples, rounded up
+        // to a power of two; the actual window is printed.
         let nx = (16.0 * lambda * z / (slit.width * dx)).max(131_072.0) as usize;
         let nx = nx.next_power_of_two();
         let (out, _) = propagate_line(slit, lambda, z, nx, dx, true);
-        let roi = metrics::central_half_width(slit, lambda, z);
-        let (_, vs_exact) = errors_vs_rayleigh_sommerfeld(&out, slit, lambda, z, roi);
+        let window = out.grid.width();
 
-        let idx = central(out.grid, roi);
-        let asm: Vec<f64> = idx.iter().map(|&i| out.data[i].norm_sqr()).collect();
-        let fresnel_line = analytic::fresnel_field(slit, 1.0, lambda, z, out.grid);
-        let fresnel: Vec<f64> = idx
+        let idx = central(out.grid, metrics::central_half_width(slit, lambda, z));
+        let asm: Vec<Complex> = idx.iter().map(|&i| out.data[i]).collect();
+        let exact: Vec<Complex> = idx
             .iter()
-            .map(|&i| fresnel_line.data[i].norm_sqr())
+            .map(|&i| analytic::rayleigh_sommerfeld_field(slit, 1.0, lambda, out.grid.x(i), z))
             .collect();
+        let fresnel_line = analytic::fresnel_field(slit, 1.0, lambda, z, out.grid);
+        let fresnel: Vec<Complex> = idx.iter().map(|&i| fresnel_line.data[i]).collect();
         let fraunhofer: Vec<f64> = idx
             .iter()
             .map(|&i| analytic::fraunhofer_intensity(slit, 1.0, lambda, out.grid.x(i), z))
             .collect();
+        let (i_asm, i_exact, i_fresnel) = (
+            intensities(&asm),
+            intensities(&exact),
+            intensities(&fresnel),
+        );
 
         let x: Vec<f64> = (0..nx).map(|i| out.grid.x(i)).collect();
         let predicted = lambda * z / slit.separation;
         let spacing = metrics::fringe_spacing(&x, &out.intensity(), slit, lambda, z);
         println!(
-            "| {m} | {z:.4} | {vs_exact:.2e} | {:.2e} | {:.2e} | {} |",
-            relative_l2(&asm, &fresnel),
-            relative_l2(&asm, &fraunhofer),
+            "| {m} | {z:.4} | {:.0} | {:.1} | {:.2e} | {:.2e} | {:.2e} | {:.2e} / {:.2e} | {} |",
+            window * 1e3,
+            window / (2.0 * z * lambda / slit.width),
+            relative_l2(&i_asm, &i_exact),
+            relative_l2(&i_asm, &i_fresnel),
+            relative_l2(&i_asm, &fraunhofer),
+            relative_l2_complex(&fresnel, &exact),
+            relative_l2(&i_fresnel, &i_exact),
             spacing.map_or("n/a".into(), |s| format!("{:+.2e}", s / predicted - 1.0))
         );
     }

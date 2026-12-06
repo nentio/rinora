@@ -149,11 +149,15 @@ their ten digits and with independent quadrature to $10^{-12}$.
 
 The formula is valid at any Fresnel number but only for small angles. Its
 phase error is about $kz\theta^4/8$ and its amplitude error (obliquity,
-$1/r$) is $O(\theta^2)$. Over the comparison region of §5 for the default
-geometry, this caps agreement with the exact solution at about
-$2.5\times10^{-4}$ in intensity at any $z$. The field error grows with $z$,
-because the region keeps the same angles: 3.4e-3 at $z = 0.036$ m and 0.29 at
-$z = 9.1$ m (validation §2.3).
+$1/r$) is $O(\theta^2)$. For the default geometry over the comparison region
+of §5, validation §2.3 measures about $2.5\times10^{-4}$ in intensity against
+the exact solution for $0.036\ \text{m} \le z \le 9.1\ \text{m}$. Over that
+range the region keeps roughly the same angles ($\approx 2\lambda/a$), and
+the field error grows with $z$ from 3.4e-3 to 0.29. These figures do not
+extend to shorter distances. There the aperture's own extent makes the
+angles in the region larger, and the Fresnel error grows quickly (several
+percent in intensity at $z = 0.1$ mm), so it must not be read as an ASM
+error.
 
 ### 4.3 Fraunhofer (far-field) diffraction
 

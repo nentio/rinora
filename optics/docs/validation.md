@@ -9,8 +9,11 @@ Validation works at two levels:
    and Fraunhofer predictions, including convergence in resolution and in
    window size.
 
-The theory behind each reference is in [theory.md](theory.md). All numbers
-below are reproducible with the commands shown: the code is deterministic.
+The theory behind each reference is in [theory.md](theory.md). The tables
+are printed by `make validate` and the test results by `make test`; the code
+is deterministic. The two numbers marked *one-off* in the text come from a
+single extra run of the same functions with a larger window, which
+`make validate` does not repeat.
 
 ## 1. Unit tests
 
@@ -53,9 +56,9 @@ $\Delta x$ halved at each step.
 The ASM converges to the exact solution at **second order**, as expected from
 area-weighted aperture sampling (theory §3). The error reaches 1.2e-5. At the
 finest step the order dips to 1.92: 1.17e-5 instead of the 1.10e-5 that
-second order predicts. Doubling the window to 262 mm gives 1.20e-5, so this
-is not a window effect; it may be the start of a floor near 1e-5. On coarse grids the intensity error is not yet in the
-asymptotic regime, because errors partly cancel when $|U|^2$ is formed, so
+second order predicts. Doubling the window to 262 mm (*one-off*) gives
+1.20e-5, so this is not a window effect; it may be the start of a floor near
+1e-5. On coarse grids the intensity error is not yet in the asymptotic regime, because errors partly cancel when $|U|^2$ is formed, so
 its observed order is erratic there. About 25 samples per slit width give
 0.3 % in the field.
 
@@ -85,31 +88,33 @@ envelope's full width $2\lambda z/a$.
   nothing.
 - Resolution and window are coupled. Finer $\Delta x$ represents steeper
   waves, and at a fixed window the band limit has to cut them. For example,
-  at $\Delta x = 0.25$ µm a 65.5 mm window still limits the field error to
-  1.0e-4, while a 131 mm window gives 4.4e-5.
+  at $\Delta x = 0.25$ µm a 65.5 mm window (*one-off*) still limits the field
+  error to 1.0e-4, while the 131 mm window of §2.1 gives 4.4e-5.
 
 ### 2.3 From the near field to the far field
 
-$\Delta x = 1$ µm. The window is chosen per row to be at least $16\lambda z/a$,
-that is 8 envelope widths $2\lambda z/a$ (up to $2^{21}$ samples). That is
-fewer than the 13 widths §2.2 needs at $z = 0.1$ m, but the "vs exact"
-column stays at the resolution floor, so it is enough here. Distances are given in units of the
-Fraunhofer distance $(d+a)^2/\lambda = 0.1422$ m.
+$\Delta x = 1$ µm. Each row's window is at least $16\lambda z/a$ and 131 072
+samples, rounded up to a power of two; the table lists the result, from 9.1
+to 146 envelope widths $2\lambda z/a$. In every row the "vs exact" column
+stays at the resolution floor of §2.1, so these windows are large enough;
+this does not show that fewer widths would be. Distances are given in units
+of the Fraunhofer distance $(d+a)^2/\lambda = 0.1422$ m. All errors are of
+intensity except the Fresnel field error.
 
-| zλ/(d+a)² | z (m) | ASM vs exact | ASM vs Fresnel | ASM vs Fraunhofer | measured / (λz/d) − 1 |
-|---:|---:|---:|---:|---:|---:|
-| 0.25 | 0.0356 | 4.34e-4 | 5.19e-4 | 2.55e-1 | +6.70e-5 |
-| 1 | 0.1422 | 3.92e-4 | 4.66e-4 | 1.78e-2 | +2.24e-5 |
-| 4 | 0.5689 | 4.00e-4 | 4.78e-4 | 1.26e-3 | +4.22e-5 |
-| 16 | 2.2756 | 4.00e-4 | 4.78e-4 | 4.20e-4 | +7.83e-6 |
-| 64 | 9.1024 | 4.00e-4 | 4.78e-4 | 4.01e-4 | +1.71e-5 |
+| zλ/(d+a)² | z (m) | L (mm) | L/(2z·λ/a) | ASM vs exact | ASM vs Fresnel | ASM vs Fraunhofer | Fresnel vs exact, field / intensity | measured / (λz/d) − 1 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.25 | 0.0356 | 131 | 145.6 | 4.34e-4 | 5.19e-4 | 2.55e-1 | 3.42e-3 / 2.63e-4 | +6.70e-5 |
+| 1 | 0.1422 | 131 | 36.4 | 3.92e-4 | 4.66e-4 | 1.78e-2 | 5.68e-3 / 2.43e-4 | +2.24e-5 |
+| 4 | 0.5689 | 131 | 9.1 | 4.00e-4 | 4.78e-4 | 1.26e-3 | 2.21e-2 / 2.53e-4 | +4.22e-5 |
+| 16 | 2.2756 | 524 | 9.1 | 4.00e-4 | 4.78e-4 | 4.20e-4 | 8.74e-2 / 2.54e-4 | +7.83e-6 |
+| 64 | 9.1024 | 2097 | 9.1 | 4.00e-4 | 4.78e-4 | 4.01e-4 | 2.90e-1 / 2.54e-4 | +1.71e-5 |
 
 - **Exact solution:** the error is the same 4e-4 at every distance. It is the
   $\Delta x = 1$ µm resolution error, so the method is equally accurate in
   the near and far field.
 - **Fresnel:** it agrees everywhere to within the ASM error plus its own
-  paraxial error. Computed directly against the exact solution, that error
-  is $O(\theta^2) \approx 2.5\times10^{-4}$ in intensity at every distance.
+  paraxial error. Against the exact solution (penultimate column), that error
+  is $O(\theta^2) \approx 2.5\times10^{-4}$ in intensity at these distances.
   The paraxial phase error $kz\theta^4/8$ does not show in intensity but
   dominates the field. Because the comparison region keeps the same angles
   ($\approx 2\lambda/a$) as $z$ grows, the Fresnel field error grows from
