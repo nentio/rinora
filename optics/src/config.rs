@@ -98,8 +98,7 @@ impl Config {
                 return Err(format!("--{name} must be positive and finite, got {v}"));
             }
         }
-        // `!(h > 0)` also rejects NaN.
-        if !(self.slit.height > 0.0) {
+        if self.slit.height.is_nan() || self.slit.height <= 0.0 {
             return Err("--slit-height must be positive (or inf)".into());
         }
         for (name, n) in [("nx", self.grid.nx), ("ny", self.grid.ny)] {

@@ -58,7 +58,7 @@ pub fn fresnel_integrals(x: f64) -> (f64, f64) {
         for _ in 1..MAX_ITER {
             n += 2.0;
             let a = Complex::new(-n * (n + 1.0), 0.0);
-            b = b + Complex::new(4.0, 0.0);
+            b += Complex::new(4.0, 0.0);
             d = Complex::ONE / (a * d + b);
             cc = b + a / cc;
             let del = cc * d;

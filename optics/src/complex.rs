@@ -12,7 +12,6 @@ pub struct Complex {
 impl Complex {
     pub const ZERO: Complex = Complex::new(0.0, 0.0);
     pub const ONE: Complex = Complex::new(1.0, 0.0);
-    pub const I: Complex = Complex::new(0.0, 1.0);
 
     pub const fn new(re: f64, im: f64) -> Self {
         Complex { re, im }
@@ -24,15 +23,13 @@ impl Complex {
         Complex::new(c, s)
     }
 
-    pub fn conj(self) -> Self {
-        Complex::new(self.re, -self.im)
-    }
-
     /// `|z|²`; for an optical field this is the intensity.
     pub fn norm_sqr(self) -> f64 {
         self.re * self.re + self.im * self.im
     }
 
+    /// `|z|`; only the tests need it (to compare fields).
+    #[cfg(test)]
     pub fn abs(self) -> f64 {
         self.re.hypot(self.im)
     }
@@ -130,7 +127,8 @@ mod tests {
         assert_eq!(a * b, Complex::new(5.625, 5.0));
         assert!(close((a * b) / b, a));
         assert!(close(a / a, Complex::ONE));
-        assert_eq!(Complex::I * Complex::I, -Complex::ONE);
+        let i = Complex::new(0.0, 1.0);
+        assert_eq!(i * i, -Complex::ONE);
     }
 
     #[test]
@@ -149,7 +147,6 @@ mod tests {
         let z = Complex::new(3.0, 4.0);
         assert_eq!(z.abs(), 5.0);
         assert_eq!(z.norm_sqr(), 25.0);
-        assert_eq!(z.conj(), Complex::new(3.0, -4.0));
         let theta = 2.0;
         let p = Complex::from_phase(theta);
         assert!((p.abs() - 1.0).abs() < 1e-15);
