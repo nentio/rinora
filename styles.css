@@ -188,3 +188,71 @@ button:hover {
   padding: 6px 10px;
   margin-top: 6px;
 }
+
+.toggles {
+  display: flex;
+  gap: 20px;
+  color: var(--muted);
+}
+
+.chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.chart .frame {
+  fill: none;
+  stroke: var(--border);
+}
+
+.chart .grid {
+  stroke: var(--border);
+  stroke-width: 0.5;
+}
+
+.chart .tick,
+.chart .axis-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.line {
+  fill: none;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.line.simulated {
+  stroke: var(--accent);
+}
+
+.line.exact {
+  stroke: #e0412f;
+  stroke-dasharray: 5 4;
+}
+
+.line.fresnel {
+  stroke: #2a9d5c;
+  stroke-width: 3;
+  opacity: 0.45;
+}
+
+.line.fraunhofer {
+  stroke: #9a6fd6;
+  stroke-dasharray: 1.5 3;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

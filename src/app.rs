@@ -1,4 +1,6 @@
-use crate::api::{self, SimulationRequest, SimulationResponse};
+use crate::api::{self, Profile, SimulationRequest, SimulationResponse};
+use crate::plot::{LineChart, Series};
+use std::f64::consts::PI;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
@@ -81,6 +83,8 @@ pub fn App() -> impl IntoView {
     let form = RwSignal::new(Form::one_d());
     let result = RwSignal::new(None::<Result<SimulationResponse, String>>);
     let running = RwSignal::new(false);
+    let log_scale = RwSignal::new(false);
+    let relative_phase = RwSignal::new(true);
 
     let run = move || {
         if running.get_untracked() {
@@ -160,9 +164,79 @@ pub fn App() -> impl IntoView {
             </aside>
 
             <section class="results">
-                {move || response().map(|r| view! { <Summary response=r/> })}
+                <div class="toggles">
+                    <label>
+                        <input
+                            type="checkbox"
+                            prop:checked=move || log_scale.get()
+                            on:change=move |ev| log_scale.set(event_target_checked(&ev))
+                        />
+                        " Logarithmic intensity"
+                    </label>
+                    <label>
+                        <input
+                            type="checkbox"
+                            prop:checked=move || relative_phase.get()
+                            on:change=move |ev| relative_phase.set(event_target_checked(&ev))
+                        />
+                        " Phase relative to a spherical wave from the slits"
+                    </label>
+                </div>
+                {move || response().map(|r| view! {
+                    <Profiles profile=r.profile.clone() log_scale relative_phase/>
+                    <Summary response=r/>
+                })}
             </section>
         </main>
+    }
+}
+
+/// Intensity and phase along the x axis, with reference solutions.
+#[component]
+fn Profiles(profile: Profile, log_scale: RwSignal<bool>, relative_phase: RwSignal<bool>) -> impl IntoView {
+    let x_mm: Vec<f64> = profile.x.iter().map(|x| x * 1e3).collect();
+    let points = move |ys: &[f64]| x_mm.iter().copied().zip(ys.iter().copied()).collect::<Vec<_>>();
+    let mut intensity = vec![
+        Series { label: "Fraunhofer", class: "fraunhofer", points: points(&profile.fraunhofer) },
+        Series { label: "Fresnel", class: "fresnel", points: points(&profile.fresnel) },
+        Series { label: "Simulated (ASM)", class: "simulated", points: points(&profile.intensity) },
+    ];
+    if let Some(exact) = &profile.exact {
+        intensity.push(Series {
+            label: "Exact (Rayleigh–Sommerfeld)",
+            class: "exact",
+            points: points(exact),
+        });
+    }
+    let phase = Series { label: "arg U", class: "simulated", points: points(&profile.phase) };
+    let relative = Series {
+        label: "arg(U·e^{−ikr})",
+        class: "simulated",
+        points: points(&profile.relative_phase),
+    };
+    view! {
+        <div class="panel">
+            <h2>"Intensity on the screen, y = 0"</h2>
+            {move || view! {
+                <LineChart
+                    series=intensity.clone()
+                    x_label="x (mm)"
+                    y_label="I (W/m²)"
+                    log_y=log_scale.get()
+                />
+            }}
+        </div>
+        <div class="panel">
+            <h2>"Phase on the screen, y = 0"</h2>
+            {move || view! {
+                <LineChart
+                    series=vec![if relative_phase.get() { relative.clone() } else { phase.clone() }]
+                    x_label="x (mm)"
+                    y_label="phase (rad)"
+                    y_range=(-PI, PI)
+                />
+            }}
+        </div>
     }
 }
 

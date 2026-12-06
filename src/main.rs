@@ -1,5 +1,6 @@
 mod api;
 mod app;
+mod plot;
 
 use app::*;
 use leptos::prelude::*;
