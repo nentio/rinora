@@ -279,3 +279,45 @@ button:hover {
   image-rendering: pixelated;
   border-radius: 2px;
 }
+
+.setup {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.setup .label {
+  fill: var(--text);
+  font-size: 11px;
+}
+
+.setup .laser {
+  fill: #e0412f;
+  opacity: 0.85;
+}
+
+.setup .wave {
+  fill: none;
+  stroke: #e0412f;
+  stroke-width: 1.2;
+  opacity: 0.6;
+}
+
+.setup .plate {
+  fill: var(--muted);
+}
+
+.setup .screen {
+  stroke: var(--muted);
+  stroke-width: 6;
+}
+
+.setup .fringe {
+  fill: #e0412f;
+}
+
+.setup .dim {
+  stroke: var(--muted);
+  stroke-width: 0.8;
+  stroke-dasharray: 3 3;
+}

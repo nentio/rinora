@@ -1,6 +1,7 @@
 use crate::api::{self, Map, Profile, SimulationRequest, SimulationResponse};
 use crate::image::{bmp_data_url, intensity_color, phase_color};
 use crate::plot::{LineChart, Series};
+use crate::setup::Setup;
 use std::f64::consts::PI;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
@@ -165,6 +166,7 @@ pub fn App() -> impl IntoView {
             </aside>
 
             <section class="results">
+                <Setup request=Signal::derive(move || form.get().request())/>
                 <div class="toggles">
                     <label>
                         <input
@@ -423,7 +425,7 @@ fn size_select(
 /// A length with a readable unit.
 pub fn length(metres: f64) -> String {
     let a = metres.abs();
-    if a >= 1.0 {
+    if a >= 0.1 {
         format!("{metres:.3} m")
     } else if a >= 1e-3 {
         format!("{:.3} mm", metres * 1e3)

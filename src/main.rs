@@ -2,6 +2,7 @@ mod api;
 mod app;
 mod image;
 mod plot;
+mod setup;
 
 use app::*;
 use leptos::prelude::*;
