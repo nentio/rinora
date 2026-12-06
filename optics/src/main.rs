@@ -2,6 +2,7 @@
 //!
 //! A zero-dependency proof of concept; see `optics/README.md`.
 
+mod aperture;
 mod complex;
 mod fft;
 mod field;
