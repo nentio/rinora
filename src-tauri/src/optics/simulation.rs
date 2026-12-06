@@ -101,19 +101,17 @@ impl Simulation {
             warnings.push("Far-field fringes are narrower than 4 samples; reduce dx.".into());
         }
         // The window should hold the first two diffraction lobes of each slit.
-        let lobes = |opening: f64| opening / 2.0 + 2.0 * p.wavelength * p.distance / opening;
-        let reach_x = p.slit_separation / 2.0 + lobes(p.slit_width);
+        let (reach_x, reach_y) = p.pattern_half_width();
         if grid.width() / 2.0 < reach_x {
             warnings.push(format!(
                 "The window ±nx·dx/2 does not contain the first two diffraction lobes \
                  (±{reach_x:.3e} m along x); enlarge nx·dx."
             ));
         }
-        if !grid.is_1d() && grid.height() / 2.0 < lobes(p.slit_height) {
+        if !grid.is_1d() && grid.height() / 2.0 < reach_y {
             warnings.push(format!(
                 "The window ±ny·dy/2 does not contain the first two diffraction lobes \
-                 (±{:.3e} m along y); enlarge ny·dy.",
-                lobes(p.slit_height)
+                 (±{reach_y:.3e} m along y); enlarge ny·dy."
             ));
         }
         let critical = grid.width() * p.dx / p.wavelength;

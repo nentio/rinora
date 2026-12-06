@@ -130,6 +130,19 @@ impl Params {
         extent * extent / self.wavelength
     }
 
+    /// Half-widths `(X, Y)` of the screen region holding the first two diffraction
+    /// lobes of each slit: `X = (d + a)/2 + 2λz/a`, `Y = h/2 + 2λz/h` (`0` in 1-D).
+    pub fn pattern_half_width(&self) -> (f64, f64) {
+        let lobes = |opening: f64| opening / 2.0 + 2.0 * self.wavelength * self.distance / opening;
+        let x = self.slit_separation / 2.0 + lobes(self.slit_width);
+        let y = if self.ny > 1 {
+            lobes(self.slit_height)
+        } else {
+            0.0
+        };
+        (x, y)
+    }
+
     /// Fresnel number of the whole aperture, `(d + a)²/(λz)`; `≪ 1` in the far field.
     pub fn fresnel_number(&self) -> f64 {
         self.fraunhofer_distance() / self.distance
@@ -210,5 +223,8 @@ mod tests {
         assert!((p.fringe_spacing() - 500e-9 * 2.0 / 150e-6).abs() < 1e-15);
         assert!((p.fraunhofer_distance() - 0.08).abs() < 1e-15);
         assert!((p.fresnel_number() - 0.04).abs() < 1e-15);
+        let (x, y) = p.pattern_half_width();
+        assert!((x - (100e-6 + 2.0 * 500e-9 * 2.0 / 50e-6)).abs() < 1e-15);
+        assert_eq!(y, 0.0);
     }
 }
