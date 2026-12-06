@@ -68,7 +68,9 @@ fn stride(p: &Params) -> usize {
 
 fn exact_errors(sim: &Simulation) -> (f64, f64) {
     let p = sim.params;
-    let e = compare_field(sim, stride(&p), |x, _| rayleigh_sommerfeld_field(&p, x));
+    let e = compare_field(sim, stride(&p), |x, _| {
+        rayleigh_sommerfeld_field(&p, x).unwrap()
+    });
     (e.field, e.intensity)
 }
 
@@ -176,8 +178,8 @@ fn near_to_far(base: &Params) {
         let p = Params { nx, ..probe };
         let sim = simulate(&p);
         let s = stride(&p);
-        let exact = compare_field(&sim, s, |x, _| rayleigh_sommerfeld_field(&p, x));
-        let fresnel = compare_field(&sim, s, |x, y| fresnel_field(&p, x, y));
+        let exact = compare_field(&sim, s, |x, _| rayleigh_sommerfeld_field(&p, x).unwrap());
+        let fresnel = compare_field(&sim, s, |x, y| fresnel_field(&p, x, y).unwrap());
         let fraunhofer = compare_intensity(&sim, s, |x, y| fraunhofer_intensity(&p, x, y));
         let spacing = sim.measured_fringe_spacing().map_or("–".into(), |m| {
             format!("{:+.2e}", m / p.fringe_spacing() - 1.0)
@@ -228,7 +230,9 @@ fn two_dimensional() {
             ..base
         };
         let sim = simulate(&p);
-        let e = compare_field(&sim, (n / 256).max(1), |x, y| fresnel_field(&p, x, y));
+        let e = compare_field(&sim, (n / 256).max(1), |x, y| {
+            fresnel_field(&p, x, y).unwrap()
+        });
         println!(
             "| {n} × {n} | {:.1} | {:.1} | {:.2e} | {} | {:.2e} | {} | {:.4} |",
             dx * 1e6,

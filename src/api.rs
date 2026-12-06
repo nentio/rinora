@@ -55,7 +55,7 @@ pub struct Profile {
     pub phase: Vec<f64>,
     pub relative_phase: Vec<f64>,
     pub fraunhofer: Vec<f64>,
-    pub fresnel: Vec<f64>,
+    pub fresnel: Option<Vec<f64>>,
     pub exact: Option<Vec<f64>>,
 }
 

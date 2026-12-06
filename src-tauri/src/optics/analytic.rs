@@ -11,12 +11,17 @@
 //! The integrals run over the open slits only. Their integrands are smooth and
 //! oscillatory, and are evaluated by composite 16-point Gauss–Legendre quadrature
 //! with at most one radian of phase change per panel, which is accurate to near
-//! machine precision.
+//! machine precision. An integral that would need more than [`MAX_PANELS`] panels
+//! (the kernel oscillates too fast, e.g. for `z` tiny compared with the screen) is
+//! not evaluated, and the reference returns `None`.
 
 use super::complex::Complex;
 use super::params::Params;
 use std::f64::consts::PI;
 use std::sync::OnceLock;
+
+/// Most quadrature panels per integral; bounds the cost of one reference value.
+pub const MAX_PANELS: usize = 1024;
 
 /// Fraunhofer irradiance (W/m²) at `(x, y)` on the screen:
 ///
@@ -41,46 +46,46 @@ pub fn fraunhofer_intensity(p: &Params, x: f64, y: f64) -> f64 {
 ///
 /// which factorises into one 1-D integral per axis for rectangular slits. In 1-D the
 /// `y` integral spans the whole line and contributes exactly `√(iλz)`.
-pub fn fresnel_field(p: &Params, x: f64, y: f64) -> Complex {
+///
+/// `None` if the quadrature would need more than [`MAX_PANELS`] panels.
+pub fn fresnel_field(p: &Params, x: f64, y: f64) -> Option<Complex> {
     let lz = p.wavelength * p.distance;
-    let factor_x: Complex = slit_intervals(p)
-        .iter()
-        .map(|&(lo, hi)| fresnel_factor(lz, x, lo, hi))
-        .fold(Complex::ZERO, |acc, f| acc + f);
+    let [left, right] = slit_intervals(p);
+    let factor_x =
+        fresnel_factor(lz, x, left.0, left.1)? + fresnel_factor(lz, x, right.0, right.1)?;
     let factor_y = if p.ny > 1 {
-        fresnel_factor(lz, y, -p.slit_height / 2.0, p.slit_height / 2.0)
+        fresnel_factor(lz, y, -p.slit_height / 2.0, p.slit_height / 2.0)?
     } else {
         Complex::ONE
     };
     let kz = 2.0 * PI * p.distance / p.wavelength;
-    Complex::cis(kz) * factor_x * factor_y * p.amplitude
+    Some(Complex::cis(kz) * factor_x * factor_y * p.amplitude)
 }
 
 /// Rayleigh–Sommerfeld field (√(W/m²)) at `x` on the screen for infinitely long slits:
 ///
 /// `U = A₀·(ikz/2) ∫_slits H₁⁽¹⁾(kr)/r dx′`, with `r = √((x − x′)² + z²)`.
 ///
-/// Requires `kz ≥ 100`, where the large-argument expansion of `H₁⁽¹⁾` is accurate.
-pub fn rayleigh_sommerfeld_field(p: &Params, x: f64) -> Complex {
+/// `None` unless `kz ≥ 100`, where the large-argument expansion of `H₁⁽¹⁾` is
+/// accurate, or if the quadrature would need more than [`MAX_PANELS`] panels.
+pub fn rayleigh_sommerfeld_field(p: &Params, x: f64) -> Option<Complex> {
     let k = 2.0 * PI / p.wavelength;
     let z = p.distance;
-    assert!(
-        k * z >= 100.0,
-        "Rayleigh–Sommerfeld reference needs kz ≥ 100"
-    );
-    let integral = slit_intervals(p)
-        .iter()
-        .map(|&(lo, hi)| {
-            // |d(kr)/dx′| = k|x − x′|/r, largest at the far edge.
-            let reach = (x - lo).abs().max((x - hi).abs());
-            let slope = k * reach / reach.hypot(z);
-            integrate(lo, hi, slope * (hi - lo), |xp| {
-                let r = (x - xp).hypot(z);
-                hankel1(1.0, k * r) * (1.0 / r)
-            })
+    if k * z < 100.0 || (k * z).is_nan() {
+        return None;
+    }
+    let slit = |(lo, hi): (f64, f64)| {
+        // |d(kr)/dx′| = k|x − x′|/r, largest at the far edge.
+        let reach = (x - lo).abs().max((x - hi).abs());
+        let slope = k * reach / reach.hypot(z);
+        integrate(lo, hi, slope * (hi - lo), |xp| {
+            let r = (x - xp).hypot(z);
+            hankel1(1.0, k * r) * (1.0 / r)
         })
-        .fold(Complex::ZERO, |acc, f| acc + f);
-    Complex::new(0.0, k * z / 2.0) * integral * p.amplitude
+    };
+    let [left, right] = slit_intervals(p);
+    let integral = slit(left)? + slit(right)?;
+    Some(Complex::new(0.0, k * z / 2.0) * integral * p.amplitude)
 }
 
 /// The two open intervals `[lo, hi]` of the slits along `x`.
@@ -92,13 +97,13 @@ fn slit_intervals(p: &Params) -> [(f64, f64); 2] {
 /// 1-D Fresnel factor of the opening `[lo, hi]` at screen coordinate `s`:
 /// `(1/√(iλz)) ∫_lo^hi exp(iπ(s − x′)²/(λz)) dx′`. It tends to `1` as the opening
 /// covers the whole line.
-fn fresnel_factor(lz: f64, s: f64, lo: f64, hi: f64) -> Complex {
+fn fresnel_factor(lz: f64, s: f64, lo: f64, hi: f64) -> Option<Complex> {
     let scale = PI / lz;
     let slope = 2.0 * scale * (s - lo).abs().max((s - hi).abs());
     let integral = integrate(lo, hi, slope * (hi - lo), |xp| {
         Complex::cis(scale * (s - xp).powi(2))
-    });
-    Complex::cis(-PI / 4.0) * integral * (1.0 / lz.sqrt())
+    })?;
+    Some(Complex::cis(-PI / 4.0) * integral * (1.0 / lz.sqrt()))
 }
 
 /// `sin(πu)/(πu)`.
@@ -132,8 +137,12 @@ fn hankel1(order: f64, x: f64) -> Complex {
 }
 
 /// `∫_lo^hi f(x) dx` by composite 16-point Gauss–Legendre quadrature, with one panel
-/// per radian of the integrand's total phase change `phase_change`.
-fn integrate(lo: f64, hi: f64, phase_change: f64, f: impl Fn(f64) -> Complex) -> Complex {
+/// per radian of the integrand's total phase change `phase_change`. `None` if that
+/// needs more than [`MAX_PANELS`] panels (or `phase_change` is not finite).
+fn integrate(lo: f64, hi: f64, phase_change: f64, f: impl Fn(f64) -> Complex) -> Option<Complex> {
+    if !phase_change.is_finite() || phase_change > MAX_PANELS as f64 {
+        return None;
+    }
     let panels = (phase_change.ceil() as usize).max(1);
     let width = (hi - lo) / panels as f64;
     let mut sum = Complex::ZERO;
@@ -143,7 +152,7 @@ fn integrate(lo: f64, hi: f64, phase_change: f64, f: impl Fn(f64) -> Complex) ->
             sum += f(mid + 0.5 * width * t) * w;
         }
     }
-    sum * (0.5 * width)
+    Some(sum * (0.5 * width))
 }
 
 /// Nodes and weights of 16-point Gauss–Legendre quadrature on `[−1, 1]`, from Newton
@@ -236,7 +245,7 @@ mod tests {
         assert!((series.im - 0.438_259_147_4).abs() < 1e-10);
 
         let lz = 0.3e-6;
-        let factor = fresnel_factor(lz, 0.0, 0.0, (lz / 2.0).sqrt());
+        let factor = fresnel_factor(lz, 0.0, 0.0, (lz / 2.0).sqrt()).unwrap();
         let expected = series * Complex::new(0.5, -0.5);
         assert!((factor - expected).abs() < 1e-15);
     }
@@ -261,7 +270,7 @@ mod tests {
         let peak = fraunhofer_intensity(&p, 0.0, 0.0);
         for m in 0..40 {
             let x = m as f64 * 0.1 * lz / p.slit_width;
-            let fresnel = fresnel_field(&p, x, 0.0).norm_sqr();
+            let fresnel = fresnel_field(&p, x, 0.0).unwrap().norm_sqr();
             assert!((fresnel - fraunhofer_intensity(&p, x, 0.0)).abs() < 1e-5 * peak);
         }
     }
@@ -272,12 +281,42 @@ mod tests {
         let p = params(0.2);
         for m in 0..20 {
             let x = m as f64 * 20e-6;
-            let rs = rayleigh_sommerfeld_field(&p, x);
-            let fresnel = fresnel_field(&p, x, 0.0);
+            let rs = rayleigh_sommerfeld_field(&p, x).unwrap();
+            let fresnel = fresnel_field(&p, x, 0.0).unwrap();
             assert!(
                 (rs - fresnel).abs() < 1e-4 * fresnel.abs().max(0.1),
                 "x = {x}"
             );
         }
+    }
+
+    #[test]
+    fn refuses_integrals_that_oscillate_too_fast() {
+        // A screen 0.1 µm behind the slits, or an absurd wavelength: the Fresnel kernel
+        // would need ~10⁶ (or ~10³⁰⁰) panels.
+        for p in [
+            Params {
+                distance: 1e-7,
+                ..params(1.0)
+            },
+            Params {
+                wavelength: 1e-300,
+                ..params(1.0)
+            },
+        ] {
+            assert_eq!(fresnel_field(&p, 1e-2, 0.0), None);
+        }
+        assert_eq!(
+            rayleigh_sommerfeld_field(
+                &Params {
+                    wavelength: 1e-300,
+                    ..params(1.0)
+                },
+                1e-2
+            ),
+            None
+        );
+        // kz < 100: the Hankel expansion is not accurate.
+        assert_eq!(rayleigh_sommerfeld_field(&params(1e-6), 0.0), None);
     }
 }

@@ -27,7 +27,7 @@ fn base() -> Params {
 /// Field error against the exact (Rayleigh–Sommerfeld) solution.
 fn exact_error(p: &Params) -> f64 {
     let sim = run(p).unwrap();
-    compare_field(&sim, 4, |x, _| rayleigh_sommerfeld_field(p, x)).field
+    compare_field(&sim, 4, |x, _| rayleigh_sommerfeld_field(p, x).unwrap()).field
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn agrees_with_fresnel_in_the_near_field() {
         ..base()
     };
     let sim = run(&p).unwrap();
-    let errors = compare_field(&sim, 4, |x, y| fresnel_field(&p, x, y));
+    let errors = compare_field(&sim, 4, |x, y| fresnel_field(&p, x, y).unwrap());
     assert!(errors.intensity < 1e-3, "{errors:?}");
     // Far from Fraunhofer here: the pattern is still forming.
     let fraunhofer = compare_intensity(&sim, 4, |x, y| fraunhofer_intensity(&p, x, y));
@@ -131,7 +131,7 @@ fn two_dimensional_converges_to_fresnel() {
                 ..base
             };
             let sim = run(&p).unwrap();
-            compare_field(&sim, n / 256, |x, y| fresnel_field(&p, x, y)).intensity
+            compare_field(&sim, n / 256, |x, y| fresnel_field(&p, x, y).unwrap()).intensity
         })
         .collect();
     assert!(errors[0] / errors[1] > 3.0, "{errors:?}");

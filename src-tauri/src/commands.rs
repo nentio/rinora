@@ -64,8 +64,10 @@ struct Profile {
     phase: Vec<f64>,
     relative_phase: Vec<f64>,
     fraunhofer: Vec<f64>,
-    fresnel: Vec<f64>,
-    /// Rayleigh–Sommerfeld irradiance; 1-D only.
+    /// Fresnel irradiance; `None` if too costly to evaluate
+    /// (see [`crate::optics::analytic::MAX_PANELS`]).
+    fresnel: Option<Vec<f64>>,
+    /// Rayleigh–Sommerfeld irradiance; 1-D only, `None` if not computable.
     exact: Option<Vec<f64>>,
 }
 
@@ -114,9 +116,23 @@ fn respond(params: &Params) -> Result<SimulationResponse, String> {
     let sim = run(params)?;
     let elapsed_ms = start.elapsed().as_secs_f64() * 1e3;
     let grid = sim.screen.grid;
+    let profile = profile(&sim);
+    let mut warnings = sim.warnings();
+    let skipped = |name: &str| {
+        format!(
+            "The {name} reference is not shown: its integral oscillates too fast to \
+             evaluate (z is very small compared with the window)."
+        )
+    };
+    if profile.fresnel.is_none() {
+        warnings.push(skipped("Fresnel"));
+    }
+    if grid.is_1d() && profile.exact.is_none() {
+        warnings.push(skipped("exact"));
+    }
     Ok(SimulationResponse {
         map: map(&sim),
-        profile: profile(&sim),
+        profile,
         diagnostics: Diagnostics {
             fringe_spacing: params.fringe_spacing(),
             measured_fringe_spacing: sim.measured_fringe_spacing(),
@@ -128,7 +144,7 @@ fn respond(params: &Params) -> Result<SimulationResponse, String> {
             window_y: if grid.is_1d() { 0.0 } else { grid.height() },
             elapsed_ms,
         },
-        warnings: sim.warnings(),
+        warnings,
     })
 }
 
@@ -187,7 +203,6 @@ fn profile(sim: &Simulation) -> Profile {
         .iter()
         .map(|&j| sim.screen.values[row + j])
         .collect();
-    let k = 2.0 * PI / p.wavelength;
     Profile {
         intensity: u.iter().map(|u| u.norm_sqr()).collect(),
         phase: u.iter().map(|u| u.arg()).collect(),
@@ -197,15 +212,18 @@ fn profile(sim: &Simulation) -> Profile {
             .map(|(&u, &x)| relative_phase(sim, u, x, 0.0))
             .collect(),
         fraunhofer: x.iter().map(|&x| fraunhofer_intensity(p, x, 0.0)).collect(),
+        // Collecting into `Option` stops at the first point that cannot be computed.
         fresnel: x
             .iter()
-            .map(|&x| fresnel_field(p, x, 0.0).norm_sqr())
+            .map(|&x| Some(fresnel_field(p, x, 0.0)?.norm_sqr()))
             .collect(),
-        exact: (grid.is_1d() && k * p.distance >= 100.0).then(|| {
+        exact: if grid.is_1d() {
             x.iter()
-                .map(|&x| rayleigh_sommerfeld_field(p, x).norm_sqr())
+                .map(|&x| Some(rayleigh_sommerfeld_field(p, x)?.norm_sqr()))
                 .collect()
-        }),
+        } else {
+            None
+        },
         x,
     }
 }
@@ -239,6 +257,31 @@ mod tests {
         assert_eq!(response.map.y_min, 0.0);
         assert!(response.profile.exact.is_some());
         assert!(response.diagnostics.measured_fringe_spacing.is_some());
+    }
+
+    #[test]
+    fn skips_references_that_cannot_be_evaluated() {
+        // Screen 0.1 mm behind the slits: the Fresnel kernel oscillates far too fast
+        // at the window edge. Must return promptly rather than hang.
+        let response = respond(&Params {
+            distance: 1e-4,
+            ..Params::default()
+        })
+        .unwrap();
+        assert!(response.profile.fresnel.is_none());
+        assert!(
+            response
+                .warnings
+                .iter()
+                .any(|w| w.contains("Fresnel reference"))
+        );
+
+        let response = respond(&Params {
+            wavelength: 1e-300,
+            ..Params::default()
+        })
+        .unwrap();
+        assert!(response.profile.fresnel.is_none() && response.profile.exact.is_none());
     }
 
     #[test]

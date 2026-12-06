@@ -138,7 +138,11 @@ It is tested against a Bessel integral and the Wronskian `J₁Y₀ − J₀Y₁ 
 **Quadrature.** Both integrals have smooth, oscillatory integrands over the open
 slits. They are evaluated by composite 16-point Gauss–Legendre quadrature with at
 most one radian of phase change per panel (accurate to about 10⁻¹⁴; tested against
-series values of the Fresnel integrals `C(1)` and `S(1)`).
+series values of the Fresnel integrals `C(1)` and `S(1)`). An integral that would need more
+than 1024 panels is not evaluated. This happens when the Fresnel kernel oscillates
+too fast, for example when `z` is tiny compared with the window. The reference is
+then left out of the profile plot, with a warning, instead of hanging the app or
+showing an inaccurate curve.
 
 **Fringe spacing.** `Simulation::measured_fringe_spacing` measures the mean
 distance between adjacent dark fringes on the simulated profile within

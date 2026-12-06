@@ -320,23 +320,23 @@ fn Profiles(
             .zip(ys.iter().copied())
             .collect::<Vec<_>>()
     };
-    let mut intensity = vec![
-        Series {
-            label: "Fraunhofer",
-            class: "fraunhofer",
-            points: points(&profile.fraunhofer),
-        },
-        Series {
+    let mut intensity = vec![Series {
+        label: "Fraunhofer",
+        class: "fraunhofer",
+        points: points(&profile.fraunhofer),
+    }];
+    if let Some(fresnel) = &profile.fresnel {
+        intensity.push(Series {
             label: "Fresnel",
             class: "fresnel",
-            points: points(&profile.fresnel),
-        },
-        Series {
-            label: "Simulated (ASM)",
-            class: "simulated",
-            points: points(&profile.intensity),
-        },
-    ];
+            points: points(fresnel),
+        });
+    }
+    intensity.push(Series {
+        label: "Simulated (ASM)",
+        class: "simulated",
+        points: points(&profile.intensity),
+    });
     if let Some(exact) = &profile.exact {
         intensity.push(Series {
             label: "Exact (Rayleigh–Sommerfeld)",
