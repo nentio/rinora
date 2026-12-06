@@ -3,6 +3,7 @@
 //! A zero-dependency proof of concept; see `optics/README.md`.
 
 mod complex;
+mod fft;
 
 fn main() {
     println!("rinora optics: Young's double-slit PoC");
