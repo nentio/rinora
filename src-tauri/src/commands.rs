@@ -1,6 +1,8 @@
 //! Tauri commands: translate between the UI's JSON and the optics engine.
 
-use crate::optics::analytic::{fraunhofer_intensity, fresnel_field, rayleigh_sommerfeld_field};
+use crate::optics::analytic::{
+    MIN_KZ, fraunhofer_intensity, fresnel_field, rayleigh_sommerfeld_field,
+};
 use crate::optics::complex::Complex;
 use crate::optics::params::Params;
 use crate::optics::simulation::{Simulation, run};
@@ -123,17 +125,18 @@ fn respond(params: &Params) -> Result<SimulationResponse, String> {
     let map = map(&sim);
     let profile = profile(&sim);
     let mut warnings = sim.warnings();
-    let skipped = |name: &str| {
-        format!(
-            "The {name} reference is not shown: its integral oscillates too fast to \
-             evaluate (z is very small compared with the window)."
-        )
-    };
+    let oscillates = "its integral oscillates too fast to evaluate (z is very small \
+                      compared with the window)";
     if profile.fresnel.is_none() {
-        warnings.push(skipped("Fresnel"));
+        warnings.push(format!("The Fresnel reference is not shown: {oscillates}."));
     }
     if grid.is_1d() && profile.exact.is_none() {
-        warnings.push(skipped("exact"));
+        let reason = if 2.0 * std::f64::consts::PI / params.wavelength * params.distance < MIN_KZ {
+            "it needs kz ≥ 100, i.e. z of at least about 16 wavelengths"
+        } else {
+            oscillates
+        };
+        warnings.push(format!("The exact reference is not shown: {reason}."));
     }
     let diagnostics = Diagnostics {
         fringe_spacing: params.fringe_spacing(),
@@ -323,6 +326,23 @@ mod tests {
         })
         .unwrap();
         assert!(response.profile.fresnel.is_none() && response.profile.exact.is_none());
+
+        // Too close for the exact reference's Hankel expansion: say so, not "oscillates".
+        let response = respond(&Params {
+            wavelength: 500e-9,
+            distance: 1e-9,
+            ..Params::default()
+        })
+        .unwrap();
+        let exact = response
+            .warnings
+            .iter()
+            .find(|w| w.contains("exact reference"));
+        assert!(
+            exact.is_some_and(|w| w.contains("kz ≥ 100")),
+            "{:?}",
+            response.warnings
+        );
     }
 
     #[test]

@@ -23,6 +23,9 @@ use std::sync::OnceLock;
 /// Most quadrature panels per integral; bounds the cost of one reference value.
 pub const MAX_PANELS: usize = 1024;
 
+/// Smallest `kz` for the exact 1-D reference: the Hankel expansion needs `kr ≥ 100`.
+pub const MIN_KZ: f64 = 100.0;
+
 /// Fraunhofer irradiance (W/m²) at `(x, y)` on the screen:
 ///
 /// `I = A₀²·(2a)²/(λz)·sinc²(ax/λz)·cos²(πdx/λz)`, times `h²/(λz)·sinc²(hy/λz)` in 2-D,
@@ -66,12 +69,12 @@ pub fn fresnel_field(p: &Params, x: f64, y: f64) -> Option<Complex> {
 ///
 /// `U = A₀·(ikz/2) ∫_slits H₁⁽¹⁾(kr)/r dx′`, with `r = √((x − x′)² + z²)`.
 ///
-/// `None` unless `kz ≥ 100`, where the large-argument expansion of `H₁⁽¹⁾` is
+/// `None` unless `kz ≥` [`MIN_KZ`], where the large-argument expansion of `H₁⁽¹⁾` is
 /// accurate, or if the quadrature would need more than [`MAX_PANELS`] panels.
 pub fn rayleigh_sommerfeld_field(p: &Params, x: f64) -> Option<Complex> {
     let k = 2.0 * PI / p.wavelength;
     let z = p.distance;
-    if k * z < 100.0 || (k * z).is_nan() {
+    if k * z < MIN_KZ || (k * z).is_nan() {
         return None;
     }
     let slit = |(lo, hi): (f64, f64)| {
@@ -121,7 +124,7 @@ fn sinc(u: f64) -> f64 {
 /// `H_ν⁽¹⁾(x) ≈ √(2/(πx))·e^{i(x − νπ/2 − π/4)}·Σₖ iᵏ·aₖ(ν)/xᵏ`,
 /// `aₖ(ν) = Πⱼ₌₁ᵏ (4ν² − (2j − 1)²) / (k!·8ᵏ)`.
 fn hankel1(order: f64, x: f64) -> Complex {
-    assert!(x >= 100.0, "asymptotic Hankel expansion needs x ≥ 100");
+    assert!(x >= MIN_KZ, "asymptotic Hankel expansion needs x ≥ 100");
     let mu = 4.0 * order * order;
     let mut term = Complex::ONE;
     let mut sum = Complex::ONE;
